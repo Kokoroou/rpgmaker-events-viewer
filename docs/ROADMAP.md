@@ -2,7 +2,7 @@
 
 This roadmap turns the LoreInsight prototype into **MakerLens Events**, the event-flow half of the
 MakerLens family (MakerLens Assets views a game's images and audio:
-<https://makerlens.kokoroou.workers.dev/assets/>). 
+<https://makerlens.kokoroou.workers.dev/assets/>).
 
 **Direction:** MakerLens Events is part of MakerLens: same audience and gesture as MakerLens Assets, a narrower job.
 
@@ -52,7 +52,7 @@ Goal: the product is public, findable and measurable, and both MakerLens sites p
 | 1.1 | ~~**Publish**~~ | Done: <https://makerlens.kokoroou.workers.dev/events/>, deployed by `Kokoroou/makerlens` (one Cloudflare Worker for the family) | S |
 | 1.2 | ~~**Decide the repository name**~~ | Done: renamed to `rpgmaker-events-viewer` (matches `rpgmaker-assets-viewer`) | S |
 | 1.3 | ~~**Cross-link from MakerLens Assets**~~ | Done: MakerLens Assets roadmap item 17, a link in its About dialog; Events links back from the setup screen and About. Link only, no data shared between sites | S |
-| 1.4 | ~~**Anonymous page counter (GoatCounter)**~~ | Done: `js/analytics.js`, page views and referrer only, CSP `img-src` allows the counter; documented in the shared MakerLens privacy page (`/assets/privacy.html#analytics`) | S |
+| 1.4 | ~~**Anonymous page counter (GoatCounter)**~~ | Done: `js/analytics.js`, page views and referrer plus a few actions by fixed name, CSP `img-src` allows the counter; documented in the shared MakerLens privacy page (`/assets/privacy.html#analytics`) | S |
 | 1.5 | ~~**Feedback and star rating**~~ | Done: `js/feedback.js`, project `makerlens-events` in the feedback inbox , prompt only after the second game is loaded, like MakerLens Assets; documented in `/assets/privacy.html#feedback` | S–M |
 | 1.6 | **SEO basics** | `canonical`, `og:url`, `og:image` (MakerLens style), `sitemap.xml`, `llms.txt`, favicon with the shared mark | S |
 | 1.7 | **`LEGAL.md` and FAQ** | Intended use (own games or games you may study), read-only, no upload, takedown policy; mirror MakerLens wording | S |
@@ -61,8 +61,8 @@ Goal: the product is public, findable and measurable, and both MakerLens sites p
 
 ## Phase 2: sharpen the primary job (weeks 3–8, while measuring)
 
-Only features that serve "understand how the game works without the project". Ship them as the numbers
-from Phase 1 come in.
+Only features that serve "understand how the game works without the project". Ship them as usage counts
+and feedback come in.
 
 | # | Item | Why | Effort |
 |---|------|-----|--------|
@@ -77,12 +77,13 @@ from Phase 1 come in.
 
 | # | Item | Gate | Effort |
 |---|------|------|--------|
-| 3.1 | **Same site, two pages**: move into the MakerLens repo as `events.html`, sharing CSP, counter and feedback | ≥ 300 views/month **or** ≥ 10% of MakerLens visitors click through to Events. Needs MakerLens to allow vendored libraries (or a hand-written graph renderer) | M |
-| 3.2 | **One page, two tabs**: pick the folder once, switch between Assets and Events; from a dialogue node jump to the face image and BGM in Assets | ≥ 20% click-through **and** ≥ 3 user requests for switch search or cross-linking | L |
+| 3.1 | **Same site, two pages**: move into the MakerLens repo as `events.html`, sharing CSP, counter and feedback | Done another way: one Worker serves `/assets/` and `/events/` | M |
+| 3.2 | **One page, two tabs**: pick the folder once, switch between Assets and Events; from a dialogue node jump to the face image and BGM in Assets | Partly done: the Assets \| Events switch hands the folder over. The rest only if usage and requests support it | L |
 
 ## How we decide
 
-Which features come next is decided from anonymous usage counts and feedback.
+Which phase item comes next is decided from anonymous usage counts and feedback (what is counted:
+[privacy page](https://makerlens.kokoroou.workers.dev/assets/privacy.html#analytics)).
 
 ## Do not do
 
@@ -92,5 +93,4 @@ Which features come next is decided from anonymous usage counts and feedback.
 | Uploading, syncing or sharing game data (share links, cloud saves, AI calls with event text) | Breaks the privacy promise and the legal argument shared with MakerLens |
 | Loading anything from third-party hosts (CDNs, web fonts) | CSP and offline promise; vendor instead |
 | Analytics with game details (file, map or event names, text) | Same rule as MakerLens |
-| Supporting XP/VX/VX Ace event data (Ruby Marshal `.rxdata`/`.rvdata2`) | Different format and a much larger parser; only if users clearly ask after Phase 2 |
 | Bringing back the LoreInsight name in the UI | One brand: MakerLens |
