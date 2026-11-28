@@ -2,7 +2,7 @@
 
 This roadmap turns the LoreInsight prototype into **MakerLens Events**, the event-flow half of the
 MakerLens family (MakerLens Assets views a game's images and audio:
-<https://makerlens.kokoroou.workers.dev/assets/>).
+<https://makerlens.kokoroou.com/assets/>).
 
 **Direction:** MakerLens Events is part of MakerLens: same audience and gesture as MakerLens Assets, a narrower job.
 
@@ -49,7 +49,7 @@ Goal: the product is public, findable and measurable, and both MakerLens sites p
 
 | # | Item | Notes | Effort |
 |---|------|-------|--------|
-| 1.1 | ~~**Publish**~~ | Done: <https://makerlens.kokoroou.workers.dev/events/>, deployed by `Kokoroou/makerlens` (one Cloudflare Worker for the family) | S |
+| 1.1 | ~~**Publish**~~ | Done: <https://makerlens.kokoroou.com/events/>, deployed by `Kokoroou/makerlens` (one Cloudflare Worker for the family) | S |
 | 1.2 | ~~**Decide the repository name**~~ | Done: renamed to `rpgmaker-events-viewer` (matches `rpgmaker-assets-viewer`) | S |
 | 1.3 | ~~**Cross-link from MakerLens Assets**~~ | Done: MakerLens Assets roadmap item 17, a link in its About dialog; Events links back from the setup screen and About. Link only, no data shared between sites | S |
 | 1.4 | ~~**Anonymous page counter (GoatCounter)**~~ | Done: `js/analytics.js`, page views and referrer plus a few actions by fixed name, CSP `img-src` allows the counter; documented in the shared MakerLens privacy page (`/assets/privacy.html#analytics`) | S |
@@ -83,7 +83,7 @@ and feedback come in.
 ## How we decide
 
 Which phase item comes next is decided from anonymous usage counts and feedback (what is counted:
-[privacy page](https://makerlens.kokoroou.workers.dev/assets/privacy.html#analytics)).
+[privacy page](https://makerlens.kokoroou.com/assets/privacy.html#analytics)).
 
 ## Do not do
 
