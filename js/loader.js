@@ -34,6 +34,8 @@ const abort = msg => new DOMException(msg, 'AbortError');
 async function runLoad(name, getFiles, kind, way) {
   const id = ++seq;
   if (way) track(way);
+  loadWay = way || '';
+  loadEngine = '';
   const guard = () => { if (id !== seq) throw abort('Superseded'); Loader.check(); };
   Fg.active++;   // the previous game's background reading yields meanwhile
   Loader.open({ name, steps: ['detect', 'read', 'map'], kind });
@@ -45,7 +47,7 @@ async function runLoad(name, getFiles, kind, way) {
   } catch (e) {
     if (id !== seq) return;   // a newer load took over the overlay
     if (e && e.name === 'AbortError') { Loader.close(); setStatus('', ''); if (e.message !== 'Superseded') track('open-cancel'); }
-    else failLoad('Could not open folder: ' + ((e && e.message) || e));
+    else failLoad('Could not open folder: ' + ((e && e.message) || e), 'open-fail-' + Report.kind(e), e);
   } finally {
     Fg.active--;
   }
@@ -76,11 +78,20 @@ function setSidebar(open) {
   if (EL.sidebarToggle) EL.sidebarToggle.setAttribute('aria-pressed', open ? 'true' : 'false');
 }
 
-// `ev`: the outcome counted (js/analytics.js); '' when the game was already open.
-function failLoad(message, ev = 'open-fail-other') {
+// `ev`: the outcome counted (js/analytics.js); '' when the game was already open. `err`: the error
+// caught, if any. The loader shows a bug-report box built here and kept on this device (js/report.js).
+let loadWay = '', loadEngine = '';
+function failLoad(message, ev = 'open-fail-other', err = null) {
   if (ev) track(ev);
   setStatus('err', message);
-  Loader.fail(message);
+  // The kind shown is the one counted: from ev ('open-fail-read' → read), else from the error.
+  const kind = /^open-fail-/.test(ev) ? ev.slice(10) : Report.kind(err);
+  const error = err || { kind, noMedia: kind === 'nomedia', message };
+  if (err && !err.kind && kind !== Report.kind(err)) err.kind = kind;
+  Loader.fail(message, info => Report.text({
+    tool: 'MakerLens Events', location, way: loadWay, engine: loadEngine, step: info.step,
+    error, message, ua: navigator.userAgent
+  }));
 }
 
 // XP / VX / VX Ace games usually ship Data/ inside Game.rgss3a (or .rgss2a/.rgssad):
@@ -166,12 +177,13 @@ async function loadFiles(files, id, guard, name) {
   if (mapFiles.size === 0 && otherEngine([...fileMap.keys(), ...seen])) {
     return failLoad(notGameMessage(name, [...fileMap.keys(), ...seen]), 'open-fail-nomedia');
   }
-  if (mapFiles.size === 0) return failLoad('No map files (Map###.json, .rvdata2, .rvdata or .rxdata) found in the data folder.');
+  if (mapFiles.size === 0) return failLoad('No map files (Map###.json, .rvdata2, .rvdata or .rxdata) found in the data folder.', 'open-fail-format');
   const engine = typeof rgssEngine === 'function' ? rgssEngine('.' + ext) : null;
+  const lcf = ext === 'lmu';
+  loadEngine = lcf ? 'RPG Maker 2000/2003' : { xp: 'RPG Maker XP', vx: 'RPG Maker VX', vxace: 'RPG Maker VX Ace' }[engine] || 'RPG Maker MV/MZ';   // for the error box
   Loader.step('detect', 'done', `${mapFiles.size} map file${mapFiles.size === 1 ? '' : 's'}`);
 
   // ── read: the four small files, in parallel (RPG Maker 2000/2003: the map tree and the database) ──
-  const lcf = ext === 'lmu';
   const names = lcf ? ['RPG_RT.lmt', 'RPG_RT.ldb'] : ['MapInfos', 'Actors', 'System', 'CommonEvents'].map(n => n + '.' + ext);
   let read = 0;
   Loader.step('read', 'active', `0/${names.length}`);
@@ -188,14 +200,15 @@ async function loadFiles(files, id, guard, name) {
   }));
   let infos, actors, system, cevs, lcfEnc = null;
   if (lcf) {
-    if (!got[1]) return failLoad('RPG_RT.ldb is missing or unreadable: it holds the database of an RPG Maker 2000/2003 game.');
+    if (!got[1]) return failLoad('RPG_RT.ldb is missing or unreadable: it holds the database of an RPG Maker 2000/2003 game.', 'open-fail-read');
     lcfEnc = lcfEncoding(lcfSamples(got[0] || new Uint8Array(0), got[1]));
     try { infos = got[0] ? lcfMapTree(got[0], lcfEnc) : null; } catch { infos = null; }
     let db;
-    try { db = lcfDatabase(got[1], lcfEnc); } catch (e) { return failLoad('Could not read RPG_RT.ldb: ' + e.message); }
+    try { db = lcfDatabase(got[1], lcfEnc); } catch (e) { return failLoad('Could not read RPG_RT.ldb: ' + e.message, 'open-fail-format', e); }
     ({ actors, system, commonEvents: cevs } = db);
   } else {
     [infos, actors, system, cevs] = got;
+    if (!engine && system) loadEngine = 'advanced' in system ? 'RPG Maker MZ' : 'RPG Maker MV';
   }
   guard();   // last chance to cancel: from here the new game replaces the open one
 

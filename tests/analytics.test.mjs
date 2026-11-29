@@ -67,14 +67,27 @@ test('countEvent resolves after a short wait when the request never answers, and
   assert.equal(c.sent.length, 0);
 });
 
-test('countEvent sends each name at most once per page load', async () => {
+test('countEvent sends a feature name at most once per page load, and each game opened up to 30 times', async () => {
   const { sent, countEvent } = setup();
   sent.length = 0;
   await countEvent('graph-view');
   await countEvent('graph-view');
   await countEvent('open-ok');
-  assert.deepEqual(sent.map(u => u.searchParams.get('p')), ['ev-graph-view', 'ev-open-ok']);
+  await countEvent('open-ok');
+  await countEvent('engine-vxace');
+  assert.deepEqual(sent.map(u => u.searchParams.get('p')), ['ev-graph-view', 'ev-open-ok', 'ev-open-ok', 'ev-engine-vxace']);
   for (const u of sent) assert.deepEqual([...u.searchParams.keys()].sort(), ['e', 'p', 'rnd', 't']);
+  sent.length = 0;
+  for (let i = 0; i < 40; i++) await countEvent('open-picker');
+  assert.equal(sent.length, 30);   // a cap, so a loop can never flood the counter
+});
+
+test('every failure kind of js/report.js has its open-fail-* name, and js-error is listed', async () => {
+  const { readFileSync } = await import('node:fs');
+  const list = readFileSync(new URL('../js/analytics.js', import.meta.url), 'utf8');
+  const Report = load(['report.js'])('Report');
+  for (const k of Report.KINDS) assert.ok(list.includes(`'open-fail-${k}'`), k);
+  assert.ok(list.includes(`'js-error'`));
 });
 
 test('every name the app counts is in the list analytics.js sends', async () => {
@@ -86,7 +99,8 @@ test('every name the app counts is in the list analytics.js sends', async () => 
   for (const m of src.matchAll(/(?:, |way = )'(open-[a-z0-9-]+)'/g)) used.add(m[1]);
   for (const m of read('constants.js').matchAll(/'(engine-[a-z0-9]+)'/g)) used.add(m[1]);
   assert.ok(used.size > 18, [...used].join(' '));
-  for (const name of used) assert.ok(list.includes(`'${name}'`), `${name} is not in EVENTS`);
+  // 'open-fail-' + Report.kind(e): every kind is checked against EVENTS in its own test
+  for (const name of used) if (!name.endsWith('-')) assert.ok(list.includes(`'${name}'`), `${name} is not in EVENTS`);
 });
 
 test('engineEvent maps engine labels to the fixed engine names (same as MakerLens Assets)', () => {

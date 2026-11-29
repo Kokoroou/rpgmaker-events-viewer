@@ -11,10 +11,12 @@
 //
 // Events: countEvent(name) (sent as 'ev-' + name: the page code comes first) counts one of the fixed names in EVENTS: how a game was opened and
 // whether that worked, the engine family, which features were used and the switch to MakerLens
-// Assets. Only the name is sent (never a file, map or event name, text or search words), and each
-// name at most ONCE per page load, so a count means "page loads where this happened". It returns
-// a Promise that resolves once the request has been answered (or after 400 ms), so a page that
-// navigates right after can wait.
+// Assets. Only the name is sent (never a file, map or event name, text or search words). Opening a
+// game (the open-* and engine-* names in EACH) is counted every time, up to MAX_EACH per page load,
+// so open-ok counts games opened; every other name at most ONCE per page load ("page loads where
+// this happened"). It returns a Promise that resolves once the request has been answered (or after
+// 400 ms), so a page that navigates right after can wait. A script error of this page counts as
+// js-error (the name only, never the message: it can hold a file name).
 //
 // The Content-Security-Policy in index.html allows only this host in img-src.
 var countEvent = function () { return Promise.resolve(); };
@@ -29,8 +31,10 @@ var countEvent = function () { return Promise.resolve(); };
     // How a game was opened (the way, never what): folder picker, folder or file drop,
     // <input webkitdirectory>, a Game.rgss3a-style archive, data files picked one by one, game link, handed over from Assets.
     'open-picker', 'open-drop', 'open-input', 'open-archive', 'open-files', 'open-link', 'open-handoff',
-    // How it ended. nomedia = the picked folder holds no game data (wrong folder picked).
-    'open-ok', 'open-cancel', 'open-fail-nomedia', 'open-fail-other',
+    // How it ended. nomedia = the picked folder holds no game data (wrong folder picked); the other
+    // fail kinds are Report.kind() (js/report.js), the word the error box shows the user.
+    'open-ok', 'open-cancel', 'open-fail-nomedia', 'open-fail-permission', 'open-fail-read', 'open-fail-memory',
+    'open-fail-network', 'open-fail-format', 'open-fail-other',
     // The folder picker is missing in this browser (Firefox, Safari, Android): the fallback runs.
     'picker-unsupported',
     // Engine family of an opened game (mvmz: MV or MZ, not told apart).
@@ -38,9 +42,13 @@ var countEvent = function () { return Promise.resolve(); };
     // Features used.
     'graph-view', 'scene-preview', 'save-used', 'search-used',
     // The feedback card (js/feedback.js): only that it was shown, skipped or answered, never the rating or text.
-    'feedback-shown', 'feedback-skipped', 'feedback-sent', 'switch-to-assets'
+    'feedback-shown', 'feedback-skipped', 'feedback-sent', 'switch-to-assets',
+    // A script error in this page (not in a browser extension): that one happened, nothing more.
+    'js-error'
   ];
-  var sentOnce = {};
+  // Counted each time (opening a game), up to MAX_EACH per name and page load; the rest once.
+  var EACH = /^(open|engine)-/, MAX_EACH = 30;
+  var sent = {};
   // Query params GoatCounter reads as traffic source / campaign. Nothing else is sent.
   var SOURCE_PARAMS = ['utm_source', 'ref', 'src', 'source', 'utm_campaign', 'campaign'];
 
@@ -61,8 +69,8 @@ var countEvent = function () { return Promise.resolve(); };
   new Image().src = GC_ENDPOINT + '?' + params.toString();
 
   countEvent = function (name) {
-    if (EVENTS.indexOf(name) < 0 || sentOnce[name]) return Promise.resolve();
-    sentOnce[name] = true;
+    if (EVENTS.indexOf(name) < 0 || (sent[name] || 0) >= (EACH.test(name) ? MAX_EACH : 1)) return Promise.resolve();
+    sent[name] = (sent[name] || 0) + 1;
     return new Promise(function (resolve) {
       var img = new Image();
       img.onload = img.onerror = function () { resolve(); };
@@ -72,4 +80,11 @@ var countEvent = function () { return Promise.resolve(); };
       }).toString();
     });
   };
+
+  // Script errors of this page only (an extension's errors come from another file or origin).
+  if (typeof addEventListener === 'function') {
+    var mine = function (file) { return !file || String(file).indexOf(location.origin) === 0; };
+    addEventListener('error', function (e) { if (e && !(e.target && e.target.tagName) && mine(e.filename)) countEvent('js-error'); });
+    addEventListener('unhandledrejection', function () { countEvent('js-error'); });
+  }
 }());
