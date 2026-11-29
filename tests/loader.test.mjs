@@ -445,3 +445,18 @@ test('a Wolf or Unity folder behind a directory handle is recognised too', async
   const { get } = setup();
   assert.match(get('notGameMessage')('Photos', ['Photos/cat.png']), /No RPG Maker game data found/);
 });
+
+test('the status line shows a picked folder name as text, never as HTML', () => {
+  const el = { className: '', textContent: '', html: [], insertAdjacentHTML(_, h) { this.html.push(h); } };
+  Object.defineProperty(el, 'innerHTML', { set() { throw new Error('innerHTML must not be used'); } });
+  const get = load(['constants.js', 'state.js', 'loader.js'], {
+    EL: { setupStatus: el, switchTool: {}, sidebar: { classList: { remove() {}, add() {} } }, sbResizer: { classList: { remove() {}, add() {} } } },
+    setTimeout, clearTimeout, DOMException, Loader: { fail() {} }, TextDecoder, TextEncoder,
+  });
+  get('globalThis').__msg = get('notGameMessage')('<img src=x>', []);
+  get('setStatus("err", __msg)');
+  assert.match(el.textContent, /<img src=x>/);
+  assert.deepEqual(el.html, []);
+  get('setStatus("info", "Reading maps…", true)');
+  assert.equal(el.html.length, 1, 'only the spinner is markup');
+});
