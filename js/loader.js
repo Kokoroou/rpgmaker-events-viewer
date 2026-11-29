@@ -89,7 +89,7 @@ function failLoad(message, ev = 'open-fail-other', err = null) {
   const error = err || { kind, noMedia: kind === 'nomedia', message };
   if (err && !err.kind && kind !== Report.kind(err)) err.kind = kind;
   Loader.fail(message, info => Report.text({
-    tool: 'MakerLens Events', location, way: loadWay, engine: loadEngine, step: info.step,
+    tool: 'MakerLens Events', location, way: loadWay, engine: loadEngine, step: info.step, name: info.name,
     error, message, ua: navigator.userAgent
   }));
 }
