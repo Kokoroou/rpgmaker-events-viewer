@@ -67,27 +67,55 @@ test('countEvent resolves after a short wait when the request never answers, and
   assert.equal(c.sent.length, 0);
 });
 
-test('countEvent sends a feature name at most once per page load, and each game opened up to 30 times', async () => {
+test('countEvent sends a feature name at most once per page load, and each open name up to 30 times', async () => {
   const { sent, countEvent } = setup();
   sent.length = 0;
   await countEvent('graph-view');
   await countEvent('graph-view');
-  await countEvent('open-ok');
-  await countEvent('open-ok');
-  await countEvent('engine-vxace');
-  assert.deepEqual(sent.map(u => u.searchParams.get('p')), ['ev-graph-view', 'ev-open-ok', 'ev-open-ok', 'ev-engine-vxace']);
+  await countEvent('dir_pick-vxace-ok');
+  await countEvent('dir_pick-vxace-ok');
+  await countEvent('link_enter-mv-fail-memory');
+  assert.deepEqual(sent.map(u => u.searchParams.get('p')), ['ev-graph-view', 'ev-dir_pick-vxace-ok', 'ev-dir_pick-vxace-ok', 'ev-link_enter-mv-fail-memory']);
   for (const u of sent) assert.deepEqual([...u.searchParams.keys()].sort(), ['e', 'p', 'rnd', 't']);
   sent.length = 0;
-  for (let i = 0; i < 40; i++) await countEvent('open-picker');
+  for (let i = 0; i < 40; i++) await countEvent('dir_drop-open-cancel');
   assert.equal(sent.length, 30);   // a cap, so a loop can never flood the counter
+  sent.length = 0;
+  for (const old of ['open-ok', 'open-picker', 'engine-mz', 'open-fail-other', 'open-archive']) await countEvent(old);
+  assert.equal(sent.length, 0);    // the old names are gone
 });
 
-test('every failure kind of js/report.js has its open-fail-* name, and js-error is listed', async () => {
+// The code table of analytics.js, without a browser.
+const table = () => {
+  const get = load(['analytics.js'], { location: { hostname: 'localhost' }, navigator: {}, URLSearchParams });
+  return { OPEN: get('OPEN'), openEvent: get('openEvent'), OPEN_EVENTS: get('OPEN_EVENTS') };
+};
+
+test('open names: <way>-<step>-<status>[-<error>], only from the code table (same table as MakerLens Assets)', async () => {
+  const { OPEN, openEvent, OPEN_EVENTS } = table();
+  assert.equal(openEvent('dir_pick', 'mz', 'ok'), 'dir_pick-mz-ok');
+  assert.equal(openEvent('dir_drop', 'open', 'fail', 'nomedia'), 'dir_drop-open-fail-nomedia');
+  assert.equal(openEvent('archive_drop', 'vxace', 'cancel'), 'archive_drop-vxace-cancel');
+  for (const bad of [['dir', 'mz', 'ok'], ['dir_pick', 'mz', 'fail'], ['dir_pick', 'mz', 'fail', 'other'], ['dir_pick', 'mz', 'ok', 'read']]) assert.equal(openEvent(...bad), '', bad.join());
+  const all = Object.values(OPEN).flat();
+  for (const c of all) {
+    assert.match(c, /^[a-z0-9_]+$/, c);
+    assert.ok(!/ok|fail|cancel/.test(c) || OPEN.status.includes(c), c);
+  }
+  assert.equal(new Set(all).size, all.length);
+  assert.equal(new Set(OPEN_EVENTS).size, OPEN_EVENTS.length);
   const { readFileSync } = await import('node:fs');
-  const list = readFileSync(new URL('../js/analytics.js', import.meta.url), 'utf8');
+  const block = f => { const t = readFileSync(f, 'utf8'); return t.slice(t.indexOf('var OPEN = {'), t.indexOf('(function () {', t.indexOf('var OPEN_EVENTS'))); };
+  const assets = new URL('../../rpgmaker-assets-viewer/js/analytics.js', import.meta.url);
+  let other = null; try { other = block(assets); } catch {}
+  if (other) assert.equal(block(new URL('../js/analytics.js', import.meta.url)), other, 'the code table differs from MakerLens Assets');
+});
+
+test('every failure kind of js/report.js is an error code, and js-error is listed', async () => {
+  const { readFileSync } = await import('node:fs');
   const Report = load(['report.js'])('Report');
-  for (const k of Report.KINDS) assert.ok(list.includes(`'open-fail-${k}'`), k);
-  assert.ok(list.includes(`'js-error'`));
+  assert.deepEqual([...Report.KINDS], [...table().OPEN.error]);
+  assert.ok(readFileSync(new URL('../js/analytics.js', import.meta.url), 'utf8').includes(`'js-error'`));
 });
 
 test('every name the app counts is in the list analytics.js sends', async () => {
@@ -95,26 +123,31 @@ test('every name the app counts is in the list analytics.js sends', async () => 
   const read = f => readFileSync(new URL(`../js/${f}`, import.meta.url), 'utf8');
   const src = ['app.js', 'loader.js', 'player.js', 'sidebar.js', 'feedback.js'].map(read).join('\n');
   const list = read('analytics.js');
-  const used = new Set([...src.matchAll(/\b(?:track|fbEvent|failLoad\([^)]*?,)\s*\(?\s*'([a-z0-9-]+)'/g)].map(m => m[1]));
-  for (const m of src.matchAll(/(?:, |way = )'(open-[a-z0-9-]+)'/g)) used.add(m[1]);
-  for (const m of read('constants.js').matchAll(/'(engine-[a-z0-9]+)'/g)) used.add(m[1]);
-  assert.ok(used.size > 18, [...used].join(' '));
-  // 'open-fail-' + Report.kind(e): every kind is checked against EVENTS in its own test
-  for (const name of used) if (!name.endsWith('-')) assert.ok(list.includes(`'${name}'`), `${name} is not in EVENTS`);
+  const used = new Set([...src.matchAll(/\b(?:track|fbEvent)\(\s*'([a-z0-9-]+)'/g)].map(m => m[1]));
+  assert.ok(used.size > 8, [...used].join(' '));
+  for (const name of used) assert.ok(list.includes(`'${name}'`), `${name} is not in EVENTS`);
+  const { OPEN } = table();
+  const ways = new Set([...src.matchAll(/'([a-z]+_[a-z]+)'/g)].map(m => m[1]).filter(w => /_(pick|drop|enter|auto)$/.test(w)));
+  assert.ok(ways.size >= 7, [...ways].join(' '));
+  for (const w of ways) assert.ok(OPEN.way.includes(w), w);
+  // failLoad(message, kind): every kind passed is an error code
+  for (const m of src.matchAll(/\bfailLoad\((?!message)[^;{]*?, '([a-z]*)'/g)) assert.ok(m[1] === '' || OPEN.error.includes(m[1]), m[1]);
+  assert.ok(!/track\('(open|engine)-/.test(src), 'an old open-*/engine-* name is still sent');
 });
 
-test('engineEvent maps engine labels to the fixed engine names (same as MakerLens Assets)', () => {
-  const engineEvent = load(['constants.js'])('engineEvent');
+test('engineCode maps engine labels to the step codes (same as MakerLens Assets)', () => {
+  const engineCode = load(['constants.js'])('engineCode');
+  const { OPEN } = table();
   const cases = [
-    ['RPG Maker MZ', 'engine-mz'], ['RPG Maker MV', 'engine-mv'], ['MV/MZ', 'engine-mvmz'], ['RPG Maker XP', 'engine-xp'],
-    ['RPG Maker VX', 'engine-vx'], ['RPG Maker VX Ace', 'engine-vxace'], ['RPG Maker 2000/2003', 'engine-2k'], ['RPG Maker 2000', 'engine-2000'], ['RPG Maker 2003', 'engine-2003'], [null, 'engine-other'],
+    ['RPG Maker MZ', 'mz'], ['RPG Maker MV', 'mv'], ['MV/MZ', 'mvmz'], ['RPG Maker MV/MZ', 'mvmz'], ['RPG Maker XP', 'xp'],
+    ['RPG Maker VX', 'vx'], ['RPG Maker VX Ace', 'vxace'], ['RPG Maker 2000/2003', '2k'], ['RPG Maker 2000', '2000'], ['RPG Maker 2003', '2003'], [null, 'other'],
   ];
-  for (const [label, want] of cases) assert.equal(engineEvent(label), want, String(label));
+  for (const [label, want] of cases) { assert.equal(engineCode(label), want, String(label)); assert.ok(OPEN.step.includes(want)); }
 });
 
-test('feedback card and archive events are counted, with the page code first', async () => {
+test('feedback card events are counted, with the page code first', async () => {
   const { sent, countEvent } = setup();
   sent.length = 0;
-  for (const n of ['feedback-shown', 'feedback-skipped', 'feedback-sent', 'open-archive']) await countEvent(n);
-  assert.deepEqual(sent.map(u => u.searchParams.get('p')), ['ev-feedback-shown', 'ev-feedback-skipped', 'ev-feedback-sent', 'ev-open-archive']);
+  for (const n of ['feedback-shown', 'feedback-skipped', 'feedback-sent', 'archive_pick-xp-ok']) await countEvent(n);
+  assert.deepEqual(sent.map(u => u.searchParams.get('p')), ['ev-feedback-shown', 'ev-feedback-skipped', 'ev-feedback-sent', 'ev-archive_pick-xp-ok']);
 });

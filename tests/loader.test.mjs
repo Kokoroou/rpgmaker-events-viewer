@@ -12,7 +12,7 @@ const file = (path, json) => ({
 });
 
 function setup() {
-  const calls = { status: [], sidebar: 0, selected: [], hidden: false, loader: [], failed: [], cancel: false, committed: 0, closed: 0 };
+  const calls = { status: [], sidebar: 0, selected: [], hidden: false, loader: [], failed: [], cancel: false, committed: 0, closed: 0, counted: [] };
   const cls = () => ({ remove() { calls.hidden = false; }, add() { calls.hidden = true; } });
   // Stand-in for loadui.js's Loader: records the steps instead of touching the DOM.
   const Loader = {
@@ -25,13 +25,15 @@ function setup() {
     close() { Loader.active = false; calls.closed++; },
     check() { if (calls.cancel) throw new DOMException('cancelled', 'AbortError'); },
   };
-  const get = load(['constants.js', 'parser.js', 'state.js', 'decrypt-rgssad.js', 'rgss.js', 'xyz.js', 'lcf.js', 'report.js', 'loader.js'], {
+  const get = load(['constants.js', 'parser.js', 'state.js', 'decrypt-rgssad.js', 'rgss.js', 'xyz.js', 'lcf.js', 'report.js', 'analytics.js', 'loader.js'], {
+    location: { hostname: 'localhost' }, navigator: {}, URLSearchParams,
     EL: { scanStatus: {}, switchTool: {}, sidebar: { classList: cls() }, sbResizer: { classList: cls() } },
     setTimeout, clearTimeout, DOMException, Loader, TextDecoder, TextEncoder,
   });
   // UI functions from other files, replaced with recorders.
   get('globalThis').__calls = calls;
   get('setStatus = (k, h) => __calls.status.push([k, h]); renderSidebar = () => __calls.sidebar++; selectMap = id => __calls.selected.push(id);');
+  get('countEvent = n => { __calls.counted.push(n); return Promise.resolve(); }');   // what js/analytics.js would send
   return { get, calls };
 }
 
@@ -140,6 +142,7 @@ test('loads an RPG Maker 2000/2003 game: RPG_RT.lmt, RPG_RT.ldb and Map####.lmu'
   assert.deepEqual(plain([...S.maps.keys()]), [1], 'the map without events leaves the tree');
   assert.deepEqual(plain(S.maps.get(1).events[0].pages[0].list[1]), c(401, 0, ['こんにちは']));
   assert.equal(get('loadEngine'), 'RPG Maker 2000', 'no 2003-only chunk in the database');
+  assert.deepEqual(plain(calls.counted), ['dir_pick-2000-ok']);
 });
 
 test('an RPG Maker 2000/2003 folder without RPG_RT.ldb says so', async () => {
@@ -311,6 +314,7 @@ test('Cancel before the commit keeps the game that was open', async () => {
   assert.deepEqual(plain([...get('S.maps.keys()')]), before);
   assert.equal(get('S.mapInfos[1].name'), 'Town');
   assert.equal(calls.sidebar, 0);
+  assert.deepEqual(plain(calls.counted), ['dir_pick-mv-ok', 'dir_pick-mv-cancel']);   // one name per open
   assert.equal(calls.closed, 2);     // overlay closed, no error shown
   assert.equal(calls.failed.length, 0);
   // The open game still works: its maps load on demand.
@@ -321,9 +325,10 @@ test('an error before the commit keeps the game that was open', async () => {
   const { get, calls } = setup();
   await get('loadFolder')(game('First/'));
   await get('S.bgDone');
-  await get('loadFolder')([file('Photos/cat.png', '')]);
+  await get('loadFolder')([file('Photos/cat.png', '')], 'files_drop');
   assert.equal(get('S.maps.size'), 2);
   assert.equal(calls.failed.length, 1);
+  assert.deepEqual(plain(calls.counted), ['dir_pick-mv-ok', 'files_drop-open-fail-nomedia']);
 });
 
 test('a load that is replaced by a newer one never commits', async () => {
