@@ -138,7 +138,7 @@ function selectEvent(mapId, evId, page = 0) {
 
 function selectPage(pi) {
   S.selectedPage = pi;
-  track('graph-view');
+  trackUse('graph_view');   // each time a page's flow is shown
   const tabs = EL.pageTabs.querySelectorAll('.page-tab');
   tabs.forEach((t, i) => {
     t.classList.toggle('active', i === pi);
@@ -260,11 +260,12 @@ function init() {
 
   EL.openBtn.addEventListener('click', () => {
     if (window.showDirectoryPicker) openWithFSAPI();
-    else { track('picker-unsupported'); document.getElementById('folder-input').click(); }
+    else document.getElementById('folder-input').click();   // its browser shows in the Browsers of dir_pick-*
   });
 
   document.getElementById('drop-zone').addEventListener('click', () => EL.openBtn.click());
 
+  document.getElementById('folder-input').addEventListener('cancel', () => trackOpen('dir_pick', null, 'cancel'));
   document.getElementById('folder-input').addEventListener('change', e => {
     if (e.target.files.length) loadFolder([...e.target.files]);
   });
@@ -329,7 +330,7 @@ function init() {
     if (!f) return;
     try {
       S.save = await readSave(f.name, await f.arrayBuffer());
-      track('save-used');
+      trackUse('save_load');
       syncSave();
     } catch (err) {
       S.save = null;
@@ -346,14 +347,13 @@ function init() {
 
   // The same game opens in MakerLens Assets: a game link as the same link (kept in memory), a
   // folder as its directory handle through IndexedDB (js/handoff.js), so it is not picked again.
-  // Counted by name only in GoatCounter ('switch-to-assets', js/analytics.js); the request gets
-  // a moment to leave before the page navigates.
-  const countSwitch = () => track('switch-to-assets');
+  // Not counted here: MakerLens Assets counts the game it opens as handoff_auto (a link carries
+  // SWITCH_FLAG through sessionStorage for that, see openFromAddress() in loader.js).
   EL.switchGo.addEventListener('click', async () => {
     if (S.remoteLink) {
       const to = Remote.switchURL(S.remoteLink, 'assets');
       EL.switchGo.setAttribute('aria-busy', 'true');
-      await countSwitch();
+      try { sessionStorage.setItem(SWITCH_FLAG, '1'); } catch (_) {}
       location.href = to;
       return;
     }
@@ -362,7 +362,6 @@ function init() {
     EL.switchGo.setAttribute('aria-busy', 'true');
     try {
       await Handoff.send(S.folderHandle);
-      await countSwitch();
       location.href = to;
     } catch (e) {
       S.folderHandle = null;     // this browser cannot hand the folder over: stop offering it

@@ -716,6 +716,6 @@ function playerCommon(id) {
 // Opens a scene from the sidebar, the event picker, the toolbar or the player itself
 // (opts: see Player.open).
 function openScene(entry, opts) {
-  track('scene-preview');
+  trackUse('scene_play');
   Player.open(entry, opts);
 }
