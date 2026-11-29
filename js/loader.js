@@ -30,10 +30,12 @@ const abort = msg => new DOMException(msg, 'AbortError');
 // Every way of opening a game goes through here: it drives the Loader overlay.
 // The new game is built on the side and only replaces the open one at commit,
 // so Cancel or a failure before that keeps what was on screen.
-// `way` is the open-* event name (js/analytics.js); the outcome is counted too.
+// `way` is the way code of the open (OPEN.way in js/analytics.js). One name goes out when the open
+// ends (trackOpen(), constants.js): way, the engine known so far (loadEngine), ok / cancel / fail + kind.
 async function runLoad(name, getFiles, kind, way) {
   const id = ++seq;
-  if (way) track(way);
+  loadWay = way || '';
+  loadEngine = '';
   const guard = () => { if (id !== seq) throw abort('Superseded'); Loader.check(); };
   Fg.active++;   // the previous game's background reading yields meanwhile
   Loader.open({ name, steps: ['detect', 'read', 'map'], kind });
@@ -44,15 +46,15 @@ async function runLoad(name, getFiles, kind, way) {
     await loadFiles(files, id, guard, name);
   } catch (e) {
     if (id !== seq) return;   // a newer load took over the overlay
-    if (e && e.name === 'AbortError') { Loader.close(); setStatus('', ''); if (e.message !== 'Superseded') track('open-cancel'); }
-    else failLoad('Could not open folder: ' + ((e && e.message) || e));
+    if (e && e.name === 'AbortError') { Loader.close(); setStatus('', ''); if (e.message !== 'Superseded') trackOpen(loadWay, loadEngine, 'cancel'); }
+    else failLoad('Could not open folder: ' + ((e && e.message) || e), Report.kind(e), e);
   } finally {
     Fg.active--;
   }
 }
 
 // <input webkitdirectory> and plain file drops: the File list is already in hand.
-function loadFolder(files, way = 'open-input') {
+function loadFolder(files, way = 'dir_pick') {
   const first = files[0] && (files[0].webkitRelativePath || files[0]._dragPath || '');
   return runLoad(first.includes('/') ? first.split(/[\\/]/)[0] : '', async () => files, undefined, way);
 }
@@ -76,11 +78,21 @@ function setSidebar(open) {
   if (EL.sidebarToggle) EL.sidebarToggle.setAttribute('aria-pressed', open ? 'true' : 'false');
 }
 
-// `ev`: the outcome counted (js/analytics.js); '' when the game was already open.
-function failLoad(message, ev = 'open-fail-other') {
-  if (ev) track(ev);
+// `kind`: the failure kind counted (Report.KINDS, js/report.js); '' when the game was already open
+// (nothing is counted then). `err`: the error caught, if any. The loader shows a bug-report box
+// built here and kept on this device (js/report.js).
+let loadWay = '', loadEngine = '';
+function failLoad(message, kind = 'unknown', err = null) {
+  if (kind) trackOpen(loadWay, loadEngine, 'fail', kind);
   setStatus('err', message);
-  Loader.fail(message);
+  // The kind shown is the one counted, else the error's own.
+  kind = kind || Report.kind(err);
+  const error = err || { kind, noMedia: kind === 'nomedia', message };
+  if (err && !err.kind && kind !== Report.kind(err)) err.kind = kind;
+  Loader.fail(message, info => Report.text({
+    tool: 'MakerLens Events', location, way: loadWay, engine: loadEngine, step: info.step, name: info.name,
+    error, message, ua: navigator.userAgent
+  }));
 }
 
 // XP / VX / VX Ace games usually ship Data/ inside Game.rgss3a (or .rgss2a/.rgssad):
@@ -161,17 +173,18 @@ async function loadFiles(files, id, guard, name) {
   }
 
   if (!dataPrefix && mapFiles.size === 0) {
-    return failLoad(notGameMessage(name, [...fileMap.keys(), ...seen]), 'open-fail-nomedia');
+    return failLoad(notGameMessage(name, [...fileMap.keys(), ...seen]), 'nomedia');
   }
   if (mapFiles.size === 0 && otherEngine([...fileMap.keys(), ...seen])) {
-    return failLoad(notGameMessage(name, [...fileMap.keys(), ...seen]), 'open-fail-nomedia');
+    return failLoad(notGameMessage(name, [...fileMap.keys(), ...seen]), 'nomedia');
   }
-  if (mapFiles.size === 0) return failLoad('No map files (Map###.json, .rvdata2, .rvdata or .rxdata) found in the data folder.');
+  if (mapFiles.size === 0) return failLoad('No map files (Map###.json, .rvdata2, .rvdata or .rxdata) found in the data folder.', 'format');
   const engine = typeof rgssEngine === 'function' ? rgssEngine('.' + ext) : null;
+  const lcf = ext === 'lmu';
+  loadEngine = lcf ? 'RPG Maker 2000/2003' : { xp: 'RPG Maker XP', vx: 'RPG Maker VX', vxace: 'RPG Maker VX Ace' }[engine] || 'RPG Maker MV/MZ';   // for the error box
   Loader.step('detect', 'done', `${mapFiles.size} map file${mapFiles.size === 1 ? '' : 's'}`);
 
   // ── read: the four small files, in parallel (RPG Maker 2000/2003: the map tree and the database) ──
-  const lcf = ext === 'lmu';
   const names = lcf ? ['RPG_RT.lmt', 'RPG_RT.ldb'] : ['MapInfos', 'Actors', 'System', 'CommonEvents'].map(n => n + '.' + ext);
   let read = 0;
   Loader.step('read', 'active', `0/${names.length}`);
@@ -188,14 +201,16 @@ async function loadFiles(files, id, guard, name) {
   }));
   let infos, actors, system, cevs, lcfEnc = null;
   if (lcf) {
-    if (!got[1]) return failLoad('RPG_RT.ldb is missing or unreadable: it holds the database of an RPG Maker 2000/2003 game.');
+    if (!got[1]) return failLoad('RPG_RT.ldb is missing or unreadable: it holds the database of an RPG Maker 2000/2003 game.', 'read');
+    loadEngine = rm2kEdition(got[1], [...fileMap.keys(), ...seen]);   // 2000 or 2003 (js/xyz.js): chunk ids only
     lcfEnc = lcfEncoding(lcfSamples(got[0] || new Uint8Array(0), got[1]));
     try { infos = got[0] ? lcfMapTree(got[0], lcfEnc) : null; } catch { infos = null; }
     let db;
-    try { db = lcfDatabase(got[1], lcfEnc); } catch (e) { return failLoad('Could not read RPG_RT.ldb: ' + e.message); }
+    try { db = lcfDatabase(got[1], lcfEnc); } catch (e) { return failLoad('Could not read RPG_RT.ldb: ' + e.message, 'format', e); }
     ({ actors, system, commonEvents: cevs } = db);
   } else {
     [infos, actors, system, cevs] = got;
+    if (!engine && system) loadEngine = 'advanced' in system ? 'RPG Maker MZ' : 'RPG Maker MV';
   }
   guard();   // last chance to cancel: from here the new game replaces the open one
 
@@ -254,9 +269,8 @@ async function loadFiles(files, id, guard, name) {
   Loader.step('map', 'active', `0/${loadInfo.total} maps read`);
   Loader.commit();
   setStatus('info', 'Reading maps…', true);
-  track('open-ok');
-  // engine: 'xp' | 'vx' | 'vxace' (rgss.js); MZ's System.json has "advanced", MV's does not.
-  track(engine ? 'engine-' + engine : engineEvent(lcf ? 'RPG Maker 2000/2003' : system ? (system.advanced ? 'RPG Maker MZ' : 'RPG Maker MV') : 'MV/MZ'));
+  // loadEngine: XP / VX / VX Ace (rgss.js); 2000 or 2003 from RPG_RT.ldb (rm2kEdition); MZ's System.json has "advanced", MV's does not.
+  trackOpen(loadWay, loadEngine, 'ok');
   renderSidebar();
   setSidebar(!isPhone());   // phones: a drawer, closed until the menu button opens it
   showMapProgress();
@@ -470,11 +484,11 @@ async function openWithFSAPI() {
     if (e.name !== 'AbortError') setStatus('err', 'Could not open folder: ' + e.message);
     return;
   }
-  await openFolder(dir, FS_HANDLE, 'open-picker');
+  await openFolder(dir, FS_HANDLE, 'dir_pick');
 }
 
 // A directory handle (picker) or entry (drag & drop): only data/*.json is listed.
-function openFolder(root, fs, way = 'open-picker') {
+function openFolder(root, fs, way = 'dir_pick') {
   return runLoad(root.name || '', async guard => {
     const out = await findDataFiles(root, fs, path => {
       guard();
@@ -522,7 +536,7 @@ function openRemote(link) {
     out.mediaRoot = remoteMedia(manifest.files, api);
     out.remoteLink = link;   // kept for the switch button (memory only)
     return out;
-  }, 'remote', 'open-link');
+  }, 'remote', 'link_enter');
 }
 
 // The link in the address (the one the game’s Share menu shows): open it, and take the key
