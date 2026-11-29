@@ -253,7 +253,7 @@ async function loadFiles(files, id, guard, name) {
   Loader.step('read', 'done');
   Loader.step('map', 'active', `0/${loadInfo.total} maps read`);
   Loader.commit();
-  setStatus('info', SPINNER + 'Reading maps…');
+  setStatus('info', 'Reading maps…', true);
   track('open-ok');
   // engine: 'xp' | 'vx' | 'vxace' (rgss.js); MZ's System.json has "advanced", MV's does not.
   track(engine ? 'engine-' + engine : engineEvent(lcf ? 'RPG Maker 2000/2003' : system ? (system.advanced ? 'RPG Maker MZ' : 'RPG Maker MV') : 'MV/MZ'));
@@ -383,11 +383,14 @@ function findFile(fileMap, prefix, name) {
   return fallback;
 }
 
-function setStatus(cls, html) {
+// `text` is plain text (it can hold a folder or file name the user picked, so never HTML);
+// `spin` puts the spinner in front.
+function setStatus(cls, text, spin) {
   const statusEl = EL.setupStatus;
   if (!statusEl) return;
   statusEl.className = cls;
-  statusEl.innerHTML = html;
+  statusEl.textContent = text;
+  if (spin) statusEl.insertAdjacentHTML('afterbegin', SPINNER);
 }
 
 /* ── Finding data/ without walking the whole game ─────── */
