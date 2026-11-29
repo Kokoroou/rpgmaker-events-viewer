@@ -329,6 +329,8 @@ test('an error before the commit keeps the game that was open', async () => {
   assert.equal(get('S.maps.size'), 2);
   assert.equal(calls.failed.length, 1);
   assert.deepEqual(plain(calls.counted), ['dir_pick-mv-ok', 'files_drop-open-fail-nomedia']);
+  get('trackUse')('graph_view');   // a feature counts with the engine of the game still on screen
+  assert.equal(calls.counted.at(-1), 'graph_view-mv-use');
 });
 
 test('a load that is replaced by a newer one never commits', async () => {
