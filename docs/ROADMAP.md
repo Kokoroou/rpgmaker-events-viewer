@@ -89,8 +89,8 @@ Which phase item comes next is decided from anonymous usage counts and feedback 
 
 | Item | Reason |
 |------|--------|
-| Editing, saving or repackaging game data | Leaves the read-only role, raises legal risk; the RPG Maker editor and Visual Event Editor already do it |
-| Uploading, syncing or sharing game data (share links, cloud saves, AI calls with event text) | Breaks the privacy promise and the legal argument shared with MakerLens |
+| Editing, saving or repackaging game data | Leaves the read-only role; the RPG Maker editor and Visual Event Editor already do it |
+| Uploading, syncing or sharing game data (share links, cloud saves, AI calls with event text) | Breaks the privacy promise shared with MakerLens (nothing leaves the device) |
 | Loading anything from third-party hosts (CDNs, web fonts) | CSP and offline promise; vendor instead |
 | Analytics with game details (file, map or event names, text) | Same rule as MakerLens |
 | Bringing back the LoreInsight name in the UI | One brand: MakerLens |
