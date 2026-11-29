@@ -96,7 +96,7 @@ var EVENTS = (function () {
   var GC_ENDPOINT = 'https://makerlens.goatcounter.com/count';
   var PUBLIC_HOST = 'makerlens.kokoroou.com';
   // Every name goes out with the page code in front, so the counter tells the tools apart:
-  // 'ev-' = MakerLens Events, 'as-' = MakerLens Assets (e.g. ev-graph_view-mv-use, as-dir_pick-mz-ok).
+  // 'ev-' = MakerLens Events, 'as-' = MakerLens Assets (e.g. ev-graph_view-mv, as-dir_pick-mz-ok).
   var PAGE = 'ev-';
   // Every name is counted each time, up to MAX_EACH per name and page load (a loop can never flood it).
   var MAX_EACH = 30;
