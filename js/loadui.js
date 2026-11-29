@@ -15,6 +15,8 @@ const Loader = (() => {
         pctEl = $('loader-pct'), bar = $('loader-bar'), fill = $('loader-fill'),
         stepsEl = $('loader-steps'), errEl = $('loader-error'), live = $('loader-live'),
         cancel = $('loader-cancel');
+  // The bug-report box under an error (js/report.js): kept on this device, copied by hand.
+  const reportEl = $('loader-report'), reportText = $('loader-report-text'), reportCopy = $('loader-report-copy');
   const MARK = '<span class="ls-mark" aria-hidden="true">'
     + '<svg class="ls-check" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>'
     + '<svg class="ls-x" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></span>';
@@ -63,6 +65,7 @@ const Loader = (() => {
     if (icon) icon.setAttribute('href', kind === 'remote' ? '#i-link' : '#i-folder');
     nameEl.textContent = name || '';
     errEl.textContent = '';
+    showReport('');
     fill.style.width = '0';
     rows.clear();
     stepsEl.innerHTML = '';
@@ -97,9 +100,17 @@ const Loader = (() => {
     cancel.disabled = false;
   }
 
-  function fail(message) {
+  // details(info): the report text for the box (js/report.js), given { step }: the failed step's label.
+  function fail(message, details) {
     if (!active) return;
-    for (const li of rows.values()) if (li.classList.contains('active')) li.className = 'loader-step error';
+    let step = '';
+    for (const li of rows.values()) {
+      if (!li.classList.contains('active')) continue;
+      const label = li.querySelector && li.querySelector('.ls-label');
+      step = step || (label && label.textContent) || '';
+      li.className = 'loader-step error';
+    }
+    showReport(typeof details === 'function' ? details({ step, name: nameEl.textContent }) : '');
     root.classList.add('failed');
     titleEl.textContent = 'Could not open this game';
     errEl.textContent = message;
@@ -125,11 +136,37 @@ const Loader = (() => {
     if (cancelled) throw new DOMException('Loading cancelled', 'AbortError');
   }
 
+  function showReport(text) {
+    if (!reportEl) return;
+    reportEl.hidden = !text;
+    reportEl.open = false;
+    reportText.textContent = text;
+    reportCopy.textContent = 'Copy details';
+  }
+  // Copies the box's text; where the clipboard is refused, selects it so Ctrl+C works.
+  if (reportCopy) reportCopy.addEventListener('click', () => {
+    const selectIt = () => {
+      const r = document.createRange(); r.selectNodeContents(reportText);
+      getSelection().removeAllRanges(); getSelection().addRange(r);
+      reportCopy.textContent = 'Selected: press Ctrl+C';
+    };
+    if (!navigator.clipboard || !navigator.clipboard.writeText) return selectIt();
+    navigator.clipboard.writeText(reportText.textContent).then(() => { reportCopy.textContent = 'Copied'; }, selectIt);
+  });
+
   cancel.addEventListener('click', requestCancel);
   root.addEventListener('keydown', e => {
     if (e.key === 'Escape') { e.stopPropagation(); requestCancel(); }
-    if (e.key === 'Tab') { e.preventDefault(); cancel.focus(); }   // one control: keep focus inside
+    if (e.key === 'Tab') trapTab(e);
   });
+  // Keep focus inside the card: Cancel alone, or with the report box's controls after an error.
+  function trapTab(e) {
+    const open = reportEl && reportEl.getClientRects().length > 0;   // shown (not hidden, not lens-only off the gate)
+    const list = open ? [reportEl.querySelector('summary'), ...(reportEl.open ? reportEl.querySelectorAll('button, a') : []), cancel] : [cancel];
+    const i = list.indexOf(document.activeElement);
+    e.preventDefault();
+    list[(i + (e.shiftKey ? -1 : 1) + list.length) % list.length].focus();
+  }
 
   return { open, close, commit, fail, step, detail, progress, check, get active() { return active; } };
 })();

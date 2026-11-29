@@ -272,13 +272,13 @@ function init() {
   document.getElementById('archive-input').addEventListener('change', e => {
     const picked = [...e.target.files];
     e.target.value = '';
-    if (picked.length) loadFolder(picked, 'open-archive');
+    if (picked.length) loadFolder(picked, 'archive_pick');
   });
 
   document.getElementById('files-input').addEventListener('change', e => {
     const picked = [...e.target.files];
     e.target.value = '';
-    if (picked.length) loadFolder(picked, 'open-files');
+    if (picked.length) loadFolder(picked, 'files_pick');
   });
 
   document.addEventListener('dragover', e => {
@@ -297,7 +297,8 @@ function init() {
       // Ask for the handle now: the DataTransfer is only valid during the drop event.
       openDropped(entry.webkitGetAsEntry(), entry.getAsFileSystemHandle?.().catch(() => null));
     } else if (e.dataTransfer.files.length) {
-      loadFolder([...e.dataTransfer.files], 'open-drop');
+      const dropped = [...e.dataTransfer.files];
+      loadFolder(dropped, dropped.some(f => RGSS_ARCHIVE.test(f.name)) ? 'archive_drop' : 'files_drop');
     }
   });
 
@@ -411,8 +412,8 @@ function init() {
     entry: ({ entry, handle }) => openDropped(entry, handle),
     files: files => loadFolder(files),
     error: e => setStatus('err', 'Could not open folder: ' + e.message),
-    loose: files => loadFolder(files, 'open-files'),
-    archive: files => loadFolder(files, 'open-archive'),
+    loose: files => loadFolder(files, 'files_pick'),
+    archive: files => loadFolder(files, 'archive_pick'),
     busy: () => Loader.active,
     // The View another way dialog (js/preboot.js) hands over the pasted link: an error message or null.
     link: text => {
@@ -430,7 +431,7 @@ function init() {
 // works), else the drag & drop entry.
 async function openDropped(entry, handlePromise) {
   const h = await handlePromise;
-  return h && h.kind === 'directory' ? openFolder(h, FS_HANDLE, 'open-drop') : openFolder(entry, FS_ENTRY, 'open-drop');
+  return h && h.kind === 'directory' ? openFolder(h, FS_HANDLE, 'dir_drop') : openFolder(entry, FS_ENTRY, 'dir_drop');
 }
 
 // Arriving from MakerLens Assets: its folder is waiting in the handover. If the browser still
@@ -438,7 +439,7 @@ async function openDropped(entry, handlePromise) {
 async function openHandoff() {
   const handle = await Handoff.receive();
   if (!handle || Loader.active || S.mapFiles.size) return;
-  const open = () => openFolder(handle, FS_HANDLE, 'open-handoff');
+  const open = () => openFolder(handle, FS_HANDLE, 'handoff_auto');
   if (await Handoff.permission(handle, false) === 'granted') { open(); return; }
   EL.handoffName.textContent = handle.name;
   EL.handoff.hidden = false;
