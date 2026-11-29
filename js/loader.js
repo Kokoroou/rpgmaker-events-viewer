@@ -482,6 +482,7 @@ async function openWithFSAPI() {
     dir = await window.showDirectoryPicker({ id: 'makerlens-game', mode: 'read' });
   } catch (e) {
     if (e.name !== 'AbortError') setStatus('err', 'Could not open folder: ' + e.message);
+    else trackOpen('dir_pick', null, 'cancel');   // the dialog was closed
     return;
   }
   await openFolder(dir, FS_HANDLE, 'dir_pick');
@@ -517,7 +518,7 @@ function remoteMedia(list, api) {
   return filesRoot(files, '');
 }
 
-function openRemote(link) {
+function openRemote(link, way = 'link_enter') {
   const api = Remote.client(link);
   return runLoad(api.host, async guard => {
     Loader.detail('detect', 'connecting…');
@@ -536,7 +537,7 @@ function openRemote(link) {
     out.mediaRoot = remoteMedia(manifest.files, api);
     out.remoteLink = link;   // kept for the switch button (memory only)
     return out;
-  }, 'remote', 'link_enter');
+  }, 'remote', way);
 }
 
 // The link in the address (the one the game’s Share menu shows): open it, and take the key
@@ -545,5 +546,8 @@ function openFromAddress() {
   const link = Remote.fromLocation(location.hash);
   if (!link) return;
   history.replaceState(null, '', location.pathname + location.search);
-  openRemote(link);
+  // Arriving through the other tool's switch: counted as handoff_auto, not as a link typed in.
+  let fromSwitch = false;
+  try { fromSwitch = sessionStorage.getItem(SWITCH_FLAG) === '1'; sessionStorage.removeItem(SWITCH_FLAG); } catch (_) {}
+  openRemote(link, fromSwitch ? 'handoff_auto' : 'link_enter');
 }

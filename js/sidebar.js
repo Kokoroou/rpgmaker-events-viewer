@@ -76,6 +76,13 @@ function renderScenes(listEl) {
 }
 
 /* ── Search (search.js): results replace the scenes, tree and common events ── */
+// A search is counted once typing stops on a new query (compared here only, never sent).
+let searchCountTimer = 0, searchCounted = '';
+function countSearch(q) {
+  clearTimeout(searchCountTimer);
+  if (!q) { searchCounted = ''; return; }
+  searchCountTimer = setTimeout(() => { if (q !== searchCounted) { searchCounted = q; trackUse('search_run'); } }, 1500);
+}
 function initSearch() {
   const input = EL.sbSearchInput;
   let timer = 0;
@@ -83,7 +90,7 @@ function initSearch() {
     clearTimeout(timer);
     if (S.search === input.value) return;
     S.search = input.value;
-    if (S.search.trim()) track('search-used');   // that search was used, never the words
+    countSearch(S.search.trim());
     S.searchExpanded = { scenes: false, events: false };
     renderSidebar();
     EL.sidebar.scrollTop = 0;
