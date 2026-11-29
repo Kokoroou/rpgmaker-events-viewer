@@ -107,7 +107,7 @@ test('engineEvent maps engine labels to the fixed engine names (same as MakerLen
   const engineEvent = load(['constants.js'])('engineEvent');
   const cases = [
     ['RPG Maker MZ', 'engine-mz'], ['RPG Maker MV', 'engine-mv'], ['MV/MZ', 'engine-mvmz'], ['RPG Maker XP', 'engine-xp'],
-    ['RPG Maker VX', 'engine-vx'], ['RPG Maker VX Ace', 'engine-vxace'], ['RPG Maker 2000/2003', 'engine-2k'], [null, 'engine-other'],
+    ['RPG Maker VX', 'engine-vx'], ['RPG Maker VX Ace', 'engine-vxace'], ['RPG Maker 2000/2003', 'engine-2k'], ['RPG Maker 2000', 'engine-2000'], ['RPG Maker 2003', 'engine-2003'], [null, 'engine-other'],
   ];
   for (const [label, want] of cases) assert.equal(engineEvent(label), want, String(label));
 });

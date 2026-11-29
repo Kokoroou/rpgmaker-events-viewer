@@ -139,6 +139,7 @@ test('loads an RPG Maker 2000/2003 game: RPG_RT.lmt, RPG_RT.ldb and Map####.lmu'
   assert.deepEqual(plain(S.commonEvents.map(e => e.name)), ['Bell']);
   assert.deepEqual(plain([...S.maps.keys()]), [1], 'the map without events leaves the tree');
   assert.deepEqual(plain(S.maps.get(1).events[0].pages[0].list[1]), c(401, 0, ['こんにちは']));
+  assert.equal(get('loadEngine'), 'RPG Maker 2000', 'no 2003-only chunk in the database');
 });
 
 test('an RPG Maker 2000/2003 folder without RPG_RT.ldb says so', async () => {

@@ -201,6 +201,7 @@ async function loadFiles(files, id, guard, name) {
   let infos, actors, system, cevs, lcfEnc = null;
   if (lcf) {
     if (!got[1]) return failLoad('RPG_RT.ldb is missing or unreadable: it holds the database of an RPG Maker 2000/2003 game.', 'open-fail-read');
+    loadEngine = rm2kEdition(got[1], [...fileMap.keys(), ...seen]);   // 2000 or 2003 (js/xyz.js): chunk ids only
     lcfEnc = lcfEncoding(lcfSamples(got[0] || new Uint8Array(0), got[1]));
     try { infos = got[0] ? lcfMapTree(got[0], lcfEnc) : null; } catch { infos = null; }
     let db;
@@ -268,8 +269,8 @@ async function loadFiles(files, id, guard, name) {
   Loader.commit();
   setStatus('info', 'Reading maps…', true);
   track('open-ok');
-  // engine: 'xp' | 'vx' | 'vxace' (rgss.js); MZ's System.json has "advanced", MV's does not.
-  track(engine ? 'engine-' + engine : engineEvent(lcf ? 'RPG Maker 2000/2003' : system ? (system.advanced ? 'RPG Maker MZ' : 'RPG Maker MV') : 'MV/MZ'));
+  // engine: 'xp' | 'vx' | 'vxace' (rgss.js); 2000 or 2003 from RPG_RT.ldb (rm2kEdition); MZ's System.json has "advanced", MV's does not.
+  track(engine ? 'engine-' + engine : engineEvent(lcf ? loadEngine : system ? (system.advanced ? 'RPG Maker MZ' : 'RPG Maker MV') : 'MV/MZ'));
   renderSidebar();
   setSidebar(!isPhone());   // phones: a drawer, closed until the menu button opens it
   showMapProgress();
