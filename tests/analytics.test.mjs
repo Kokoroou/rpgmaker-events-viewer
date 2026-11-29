@@ -42,45 +42,45 @@ test('sends nothing on local copies, previews, Do Not Track or GPC', () => {
 test('countEvent: only a name of the table is sent, as an event with no other data', async () => {
   const { sent, images, countEvent } = setup();
   sent.length = 0; images.length = 0;
-  const done = countEvent('graph_view-mv-use');
+  const done = countEvent('graph_view-mv');
   assert.equal(sent.length, 1);
   assert.deepEqual([...sent[0].searchParams.keys()].sort(), ['e', 'p', 'rnd', 't']);
-  assert.equal(sent[0].searchParams.get('p'), 'ev-graph_view-mv-use');   // page code first
-  assert.equal(sent[0].searchParams.get('t'), 'ev-graph_view-mv-use');
+  assert.equal(sent[0].searchParams.get('p'), 'ev-graph_view-mv');   // page code first
+  assert.equal(sent[0].searchParams.get('t'), 'ev-graph_view-mv');
   assert.equal(sent[0].searchParams.get('e'), 'true');
   images[0].onload();
   await done;                                   // resolves once the pixel is answered
   await countEvent('Map001');                   // anything else is dropped
-  await countEvent('ev-graph_view-mv-use');     // the prefix is added by countEvent, never passed in
+  await countEvent('ev-graph_view-mv');     // the prefix is added by countEvent, never passed in
   assert.equal(sent.length, 1);
 });
 
 test('countEvent resolves after a short wait when the request never answers, and is a no-op off the public site', async () => {
   const a = setup(); a.sent.length = 0;
-  await a.countEvent('scene_play-mz-use');      // no onload: the 400 ms cap resolves it
+  await a.countEvent('scene_play-mz');      // no onload: the 400 ms cap resolves it
   assert.equal(a.sent.length, 1);
   const b = setup({ host: 'localhost' });
-  await b.countEvent('scene_play-mz-use');
+  await b.countEvent('scene_play-mz');
   assert.equal(b.sent.length, 0);
   const c = setup({ dnt: '1' });
-  await c.countEvent('scene_play-mz-use');
+  await c.countEvent('scene_play-mz');
   assert.equal(c.sent.length, 0);
 });
 
 test('countEvent counts every name each time, up to 30 per name and page load; old names are gone', async () => {
   const { sent, countEvent } = setup();
   sent.length = 0;
-  await countEvent('graph_view-vxace-use');
-  await countEvent('graph_view-vxace-use');
+  await countEvent('graph_view-vxace');
+  await countEvent('graph_view-vxace');
   await countEvent('dir_pick-vxace-ok');
   await countEvent('link_enter-mv-fail-memory');
-  assert.deepEqual(sent.map(u => u.searchParams.get('p')), ['ev-graph_view-vxace-use', 'ev-graph_view-vxace-use', 'ev-dir_pick-vxace-ok', 'ev-link_enter-mv-fail-memory']);
+  assert.deepEqual(sent.map(u => u.searchParams.get('p')), ['ev-graph_view-vxace', 'ev-graph_view-vxace', 'ev-dir_pick-vxace-ok', 'ev-link_enter-mv-fail-memory']);
   sent.length = 0;
   for (let i = 0; i < 40; i++) await countEvent('dir_drop-open-cancel');
   assert.equal(sent.length, 30);   // a cap, so a loop can never flood the counter
   sent.length = 0;
   for (const old of ['open-ok', 'open-archive', 'engine-mz', 'graph-view', 'scene-preview', 'save-used', 'search-used',
-    'feedback-shown', 'switch-to-assets', 'picker-unsupported', 'js-error', 'image_view-mz-use']) await countEvent(old);
+    'feedback-shown', 'switch-to-assets', 'picker-unsupported', 'js-error', 'image_view-mz', 'graph_view-mv-use', 'feedback_card-mv-sent']) await countEvent(old);
   assert.equal(sent.length, 0);    // old names, and Assets' own features, are not sent
 });
 
@@ -94,10 +94,12 @@ test('names: <use>-<step>-<status>[-<error>], only from the code table (same blo
   const { CODES, USES, FEATURES, eventName, EVENTS } = table();
   assert.equal(eventName('dir_pick', 'mz', 'ok'), 'dir_pick-mz-ok');
   assert.equal(eventName('archive_drop', 'vxace', 'cancel'), 'archive_drop-vxace-cancel');
-  assert.equal(eventName('save_load', 'mv', 'use'), 'save_load-mv-use');
-  assert.equal(eventName('feedback_card', '2000', 'sent'), 'feedback_card-2000-sent');
+  assert.equal(eventName('save_load', 'mv'), 'save_load-mv');
+  assert.equal(eventName('feedback_show'), 'feedback_show');
+  assert.equal(eventName('feedback_skip'), 'feedback_skip');
+  assert.equal(eventName('feedback_send'), 'feedback_send');
   assert.equal(eventName('page', 'open', 'fail', 'script'), 'page-open-fail-script');
-  for (const bad of [['dir', 'mz', 'ok'], ['dir_pick', 'mz', 'fail'], ['dir_pick', 'mz', 'fail', 'other'], ['graph_view', 'mv', 'ok'], ['image_view', 'mz', 'use']]) assert.equal(eventName(...bad), '', bad.join());
+  for (const bad of [['dir', 'mz', 'ok'], ['dir_pick', 'mz', 'fail'], ['dir_pick', 'mz', 'fail', 'other'], ['graph_view', 'mv', 'ok'], ['graph_view', 'mv', 'use'], ['graph_view', '', ''], ['feedback_show', 'mz'], ['feedback_card', 'mz', 'shown'], ['image_view', 'mz']]) assert.equal(eventName(...bad), '', bad.join());
   const statuses = [...new Set(Object.values(USES).flatMap(u => u.status))];
   const errors = [...new Set(Object.values(USES).flatMap(u => u.error || []))];
   const all = [Object.keys(USES), [...CODES.step], statuses, errors].flat();
@@ -126,9 +128,9 @@ test('the app counts only through trackOpen/trackUse with codes from the table',
   assert.ok(!/\btrack\(\s*'/.test(src) && !/countEvent\(\s*'/.test(src), 'a name is sent by hand');
   const { USES, CODES } = table();
   const uses = new Set([...src.matchAll(/trackUse\(\s*'([a-z0-9_]+)'/g)].map(m => m[1]));
-  assert.ok(uses.size >= 5, [...uses].join(' '));
+  assert.ok(uses.size >= 4, [...uses].join(' '));   // graph_view, scene_play, save_load, search_run
   for (const u of uses) assert.ok(USES[u], u);
-  for (const st of ['shown', 'skipped', 'sent']) assert.ok(src.includes(`fbEvent('${st}')`), st);
+  for (const u of ['feedback_show', 'feedback_skip', 'feedback_send']) assert.ok(src.includes(`fbEvent('${u}')`) && USES[u], u);
   const ways = new Set([...src.matchAll(/'([a-z]+_[a-z]+)'/g)].map(m => m[1]).filter(w => /_(pick|drop|enter|auto)$/.test(w)));
   assert.ok(ways.size >= 8, [...ways].join(' '));
   for (const w of ways) assert.ok(CODES.way.includes(w), w);
