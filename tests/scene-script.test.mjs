@@ -333,7 +333,5 @@ test('the message window width comes from Yanfly Message Core, only when enabled
 test('message lines that end in a space are joined, other line ends stay', () => {
   const { timeline } = setup();
   const s = timeline(say(['Ann', '"The quick brown fox jumps over ', 'the lazy dog and ', 'runs away."', 'Next line.']));
-  assert.equal(s[0].msg.text, 'Ann
-"The quick brown fox jumps over the lazy dog and runs away."
-Next line.');
+  assert.equal(s[0].msg.text, ['Ann', '"The quick brown fox jumps over the lazy dog and runs away."', 'Next line.'].join('\n'));
 });
