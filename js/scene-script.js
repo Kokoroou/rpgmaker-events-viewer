@@ -644,6 +644,14 @@ function sceneNext(st, getCommon, plain) {
         if (sceneScript(st, lines.join('\n'))) changed = picsMoved = true;
         break;
       }
+      case 357: {   // MZ plugin command that shows / erases a picture by file name
+        const pp = pluginPicture(cmd);
+        if (!pp) break;
+        if (pp.show) st.pics[pp.show.id] = Object.assign({ name: pp.show.name, dur: 0 }, scenePlace([0, '', 0, 0, 0, 0], st));
+        else for (const k of Object.keys(st.pics).map(Number)) if (k >= 5000 && (pp.erase === null || k === pp.erase)) delete st.pics[k];
+        changed = picsMoved = true;
+        break;
+      }
       case 356: scenePluginCommand(st, p[0]); break;
       case 129: {   // Change Party Member: [actorId, 0 add / 1 remove, initialize]
         const party = sceneParty(st).filter(id => id !== p[0]);

@@ -7,10 +7,26 @@
 const SCENE_MIN_PICTURES = 2;
 const SCENE_MIN_MESSAGES = 3;
 
+/* MZ plugin commands (357: [plugin, command, text, args]) that show or erase a picture
+   by file name, whatever the plugin is called: a command "DisplayPic" / "ShowPic…" with
+   a `picname` argument, and "ErasePic" / "EracePic" (optionally with a `pictype`). The
+   picture goes to its own slot per type (event-like types share one), above the
+   numbers Show Picture uses. Returns { show: {name, id} } / { erase: id | null } / null. */
+function pluginPicture(cmd) {
+  if (!cmd || cmd.code !== 357) return null;
+  const p = cmd.parameters || [], name = String(p[1] || ''), args = p[3] || {};
+  const type = String(args.pictype || '').toUpperCase();
+  const id = 5000 + (/^(|EVENT|EROEVENT|ANIME|EVENT_MINI)$/.test(type) ? 0 : 1 + [...type].reduce((a, ch) => a + ch.charCodeAt(0), 0) % 9);
+  if (/^(display|show)pic/i.test(name) && typeof args.picname === 'string' && args.picname) return { show: { name: args.picname, id } };
+  if (/^(erase|erace)pic/i.test(name)) return { erase: args.pictype ? id : null };
+  return null;
+}
+
 function sceneStats(list) {
   let pictures = 0, messages = 0, sounds = 0;
   for (const cmd of list || []) {
     if (cmd.code === 231) pictures++;
+    else if (cmd.code === 357) { const pp = pluginPicture(cmd); if (pp && pp.show) pictures++; }
     else if (cmd.code === 101 || cmd.code === 105) messages++;
     else if (cmd.code === 241 || cmd.code === 245 || cmd.code === 249 || cmd.code === 250) sounds++;
   }

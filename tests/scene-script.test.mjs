@@ -293,3 +293,14 @@ test('variable text code shows the scene value, a script-read actor name, or fal
   ]);
   assert.deepEqual(lines(steps), ['[Harold] Hero name ?', '[Rena] Hero name 7', '?']);
 });
+
+test('an MZ plugin command that shows a picture by file name makes a scene and a picture', () => {
+  const { run, timeline } = setup();
+  const show = (name, type = 'EROEVENT') => c(357, 0, ['Pics', 'DisplayPic', 'Show', { picname: name, pictype: type }]);
+  const erase = type => c(357, 0, ['Pics', 'EracePic', 'Erase', { pictype: type }]);
+  const list = [show('a/one'), ...say(['x']), show('a/two'), ...say(['y']), erase('EROEVENT'), ...say(['z']), c(0, 0)];
+  assert.equal(run('isSceneList')(list), true);
+  assert.equal(run('isSceneList')([show('a/one'), ...say(['x']), ...say(['y']), ...say(['z'])]), false);
+  const steps = timeline(list);
+  assert.deepEqual(steps.map(s => Object.values(s.pics).map(p => p.name)), [['a/one'], ['a/two'], []]);
+});
