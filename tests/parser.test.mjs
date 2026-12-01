@@ -296,3 +296,19 @@ test('resolveTextCodes turns <br> into a line break and drops other HTML-like ta
   assert.equal(resolveTextCodes('I <3 you, 1 < 2 &amp; a&nbsp;b'), 'I <3 you, 1 < 2 & a b');
   assert.equal(resolveTextCodes('\\n<Harold>Hi'), '\\n<Harold>Hi');
 });
+
+test('a choice rule (MPP_ChoiceEX if( / en() ) is split from its text and written in words', () => {
+  reset();
+  const choiceParts = get('choiceParts');
+  assert.deepEqual(plain(choiceParts('en(v[1] >= 70)Go')), { text: 'Go', hints: ['enabled if Gold Count ≥ 70'] });
+  assert.deepEqual(plain(choiceParts('if(!s[2]) Wait')), { text: 'Wait', hints: ['shown if Door Open is OFF'] });
+  assert.deepEqual(plain(choiceParts('if(s[1]&&v[9]<3)Hi')), { text: 'Hi', hints: ['shown if Met King and variable #9 < 3'] });
+  assert.deepEqual(plain(choiceParts('Plain notif(x)')), { text: 'Plain notif(x)', hints: [] });
+  const { nodes, edges } = parse([
+    c(102, 0, [['Talk', 'en(v[1] >= 70)Go'], -1, -1, 1, 1]),
+    c(402, 0, [0, 'Talk']), c(402, 0, [1, 'en(v[1] >= 70)Go']), c(404, 0),
+  ]);
+  const ch = nodes.find(n => n.type === 'choice');
+  assert.deepEqual(ch.choices, ['Talk', 'Go']);
+  assert.deepEqual(ch.hints, [[], ['enabled if Gold Count ≥ 70']]);
+});
