@@ -496,16 +496,6 @@ function sceneText(str, st) {
     .replace(/\u0000/g, '\\');
 }
 
-// js/plugins.js text → the message window width (game pixels) that Yanfly's Message Core
-// sets ("Default Width", a plain number), or null: the game then uses the whole screen.
-function yepMessageWidth(text) {
-  let list;
-  try { list = JSON.parse(text.slice(text.indexOf('['), text.lastIndexOf(']') + 1)); } catch { return null; }
-  const p = Array.isArray(list) && list.find(x => x && x.name === 'YEP_MessageCore' && x.status);
-  const w = p && p.parameters && p.parameters['Default Width'];
-  return /^\s*\d+\s*$/.test(w) && +w > 0 ? +w : null;
-}
-
 // Message lines → text. A line that ends in a space was wrapped by a tool (a translation
 // patch, a word-wrap script) for a narrower window: it is joined to the next one so the
 // player's window wraps the text itself. Any other line end is the author's own break.
