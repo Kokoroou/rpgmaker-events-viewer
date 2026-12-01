@@ -27,6 +27,7 @@ function sceneStats(list) {
   for (const cmd of list || []) {
     if (cmd.code === 231) pictures++;
     else if (cmd.code === 357) { const pp = pluginPicture(cmd); if (pp && pp.show) pictures++; }
+    else if (cmd.code === 356 && /^(スキット|skit)\s+(表示|出現|show|フェードイン|fadein|スライドイン|slidein|ムーブイン|movein)\s/i.test(String(cmd.parameters[0] || '').trim())) pictures++;
     else if (cmd.code === 101 || cmd.code === 105) messages++;
     else if (cmd.code === 241 || cmd.code === 245 || cmd.code === 249 || cmd.code === 250) sounds++;
   }

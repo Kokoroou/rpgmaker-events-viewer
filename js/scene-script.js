@@ -43,6 +43,7 @@ function sceneState(list, ctx) {
     look: { left: SCENE_LOOKAHEAD_BUDGET },   // shared by the copies
     actors: {}, party: null,                  // changes to the starting actors / party
     picVar: false, target: null, dname: null, // PictureVariableSetting
+    skit: skitConfigOf() ? skitState() : null,  // stand-up portraits (skit.js)
   };
   sceneFromSave(st, ctx);
   return st;
@@ -74,13 +75,25 @@ function clonePics(pics) {
   return out;
 }
 
+// The TRP_Skit settings of the open game (S.skit, read at commit), or null.
+function skitConfigOf() { return typeof S !== 'undefined' && S.skit ? S.skit : null; }
+
+// The pictures on stage: the game's own, then the skit portraits' layers (numbered from
+// SKIT_BASE_ID, over the others).
+const SKIT_BASE_ID = 20000;
+function scenePicsOf(st) {
+  const out = clonePics(st.pics), cfg = skitConfigOf();
+  if (cfg && st.skit) skitPictures(cfg, st.skit).forEach((p, k) => { out[SKIT_BASE_ID + k] = p; });
+  return out;
+}
+
 function cloneSceneState(st) {
   return {
     frames: st.frames.map(f => ({ list: f.list, i: f.i, branch: Object.assign({}, f.branch), jumps: Object.assign({}, f.jumps) })),
     pics: clonePics(st.pics), bgm: st.bgm, bgs: st.bgs, savedBgm: st.savedBgm, fade: st.fade, ran: st.ran, look: st.look,
     sw: Object.assign({}, st.sw), vars: Object.assign({}, st.vars), ne: Object.assign({}, st.ne),
     actors: cloneActors(st.actors), party: st.party && st.party.slice(),
-    picVar: st.picVar, target: st.target, dname: st.dname,
+    picVar: st.picVar, target: st.target, dname: st.dname, skit: st.skit && skitClone(st.skit),
   };
 }
 
@@ -534,13 +547,13 @@ function sceneNext(st, getCommon, plain) {
   let changed = false, picsMoved = false;
   const frame = wait => {   // the pictures stay like this for `wait` frames
     if (plain || !picsMoved || anim.length >= SCENE_MAX_FRAMES) return;
-    anim.push({ pics: clonePics(st.pics), wait });
+    anim.push({ pics: scenePicsOf(st), wait });
     picsMoved = false;
   };
   // While looking ahead (plain) only the pictures are read, right away: no copies.
   const step = (msg, choices) => plain ? { msg, choices, pics: st.pics } : ({
     msg, choices, sounds, anim: anim.length ? anim : null,
-    pics: clonePics(st.pics), bgm: st.bgm, bgs: st.bgs, fade: st.fade,
+    pics: scenePicsOf(st), bgm: st.bgm, bgs: st.bgs, fade: st.fade,
     state: cloneSceneState(st),
   });
   // Show Choices (102): [choices, cancelType, defaultType, …]. The richest branch is
@@ -652,7 +665,12 @@ function sceneNext(st, getCommon, plain) {
         changed = picsMoved = true;
         break;
       }
-      case 356: scenePluginCommand(st, p[0]); break;
+      case 356:
+        if (st.skit && skitIsCommand(p[0])) {
+          skitCommand(st.skit, skitConfigOf(), String(p[0]).trim().split(/\s+/).slice(1));
+          changed = picsMoved = true;
+        } else scenePluginCommand(st, p[0]);
+        break;
       case 129: {   // Change Party Member: [actorId, 0 add / 1 remove, initialize]
         const party = sceneParty(st).filter(id => id !== p[0]);
         if (p[1] === 0) party.push(p[0]);
