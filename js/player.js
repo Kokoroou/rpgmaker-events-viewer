@@ -421,14 +421,16 @@ const Player = {
         Media.image('img/pictures', p.name).then(u => {
           if (img.dataset.name !== p.name) return;
           if (u) { img.src = u; img.style.visibility = ''; }
-          else this.miss('img/pictures/' + p.name);
+          else if (!p.skit) this.miss('img/pictures/' + p.name);   // a portrait layer may simply not exist
         });
       }
       img.dataset.origin = p.origin;
       img.dataset.fit = p.fit ? '1' : '';
-      img.style.left = p.x + 'px';
-      img.style.top = p.y + 'px';
-      img.style.transform = (p.origin === 1 ? 'translate(-50%, -50%) ' : '') + `scale(${p.sx / 100}, ${p.sy / 100})`;
+      // A skit portrait layer (skit.js): centred on a tenth of the screen width, its bottom edge
+      // at the screen's bottom plus an offset.
+      img.style.left = (p.skit ? Math.floor(p.x * this.W) : p.x) + 'px';
+      img.style.top = (p.skit ? this.H + p.y : p.y) + 'px';
+      img.style.transform = (p.origin === 1 ? 'translate(-50%, -50%) ' : p.origin === 2 ? 'translate(-50%, -100%) ' : '') + `scale(${p.sx / 100}, ${p.sy / 100})`;
       // A picture a plugin shows by name (no place known): the whole stage, picture centred and fitted.
       if (p.fit) {
         img.style.width = img.style.height = '100%';

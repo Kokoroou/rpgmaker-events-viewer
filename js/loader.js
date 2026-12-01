@@ -248,6 +248,12 @@ async function loadFiles(files, id, guard, name) {
     // Plugin text keys (\REM_MAP[…]) → the game's loc/ files (loc.js); the page on screen
     // is drawn again once they are in.
     S.loc = null;
+    // TRP_Skit stand-up portraits: the plugin settings, read once (skit.js).
+    S.skit = null;
+    Media.text('js/plugins.js').then(t => {
+      if (id !== current || !t || t.indexOf('TRP_Skit') < 0) return;
+      S.skit = skitConfig(t);
+    });
     if (typeof locLoad === 'function') {
       locLoad(root).then(loc => {
         if (!loc || id !== current) return;

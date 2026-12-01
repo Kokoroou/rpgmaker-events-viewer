@@ -22,6 +22,7 @@ const S = {
   searchExpanded:   { scenes: false, events: false },   // every result, not the first few
   folderHandle:     null,       // directory handle of the open folder, for the switch to Assets (memory only; js/handoff.js)
   sceneEntry:       null,       // the page on screen as a scene: what the Play buttons play (app.js, player.js)
+  skit:             null,       // TRP_Skit portrait settings from js/plugins.js (skit.js)
   loc:              null,       // plugin text keys → text, from the game's loc/ files (loc.js)
   save:             null,       // an open save file (save.js): switches, variables, self switches, actors, party (memory only)
 };
