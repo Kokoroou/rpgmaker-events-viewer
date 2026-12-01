@@ -139,6 +139,7 @@ function selectEvent(mapId, evId, page = 0) {
 function selectPage(pi) {
   S.selectedPage = pi;
   trackUse('graph_view');   // each time a page's flow is shown
+  if (typeof Feedback !== 'undefined') Feedback.noteUse();   // a main feature used (js/feedback.js)
   const tabs = EL.pageTabs.querySelectorAll('.page-tab');
   tabs.forEach((t, i) => {
     t.classList.toggle('active', i === pi);

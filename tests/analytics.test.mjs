@@ -142,7 +142,7 @@ test('engineCode maps engine labels to the step codes (same as MakerLens Assets)
   const { CODES } = table();
   const cases = [
     ['RPG Maker MZ', 'mz'], ['RPG Maker MV', 'mv'], ['MV/MZ', 'mvmz'], ['RPG Maker MV/MZ', 'mvmz'], ['RPG Maker XP', 'xp'],
-    ['RPG Maker VX', 'vx'], ['RPG Maker VX Ace', 'vxace'], ['RPG Maker 2000/2003', '2k'], ['RPG Maker 2000', '2000'], ['RPG Maker 2003', '2003'], [null, 'other'],
+    ['RPG Maker VX', 'vx'], ['RPG Maker VX Ace', 'vxace'], ['RPG Maker XP/VX/VX Ace', 'rgss'], ['RPG Maker 2000/2003', '2k'], ['RPG Maker 2000', '2000'], ['RPG Maker 2003', '2003'], [null, 'other'],
   ];
   for (const [label, want] of cases) { assert.equal(engineCode(label), want, String(label)); assert.ok(CODES.step.includes(want)); }
 });

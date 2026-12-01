@@ -83,7 +83,7 @@ const track = name => (name && typeof countEvent === 'function' ? countEvent(nam
 // js/analytics.js; same function as MakerLens Assets' js/constants.js).
 function engineCode(label) {
   const l = label || '';
-  return /MV\/MZ/.test(l) ? 'mvmz' : /2000\/2003/.test(l) ? '2k' : /\b2003\b/.test(l) ? '2003' : /\b2000\b/.test(l) ? '2000' : /VX Ace/i.test(l) ? 'vxace' : /\bVX\b/.test(l) ? 'vx'
+  return /XP\/VX/.test(l) ? 'rgss' : /MV\/MZ/.test(l) ? 'mvmz' : /2000\/2003/.test(l) ? '2k' : /\b2003\b/.test(l) ? '2003' : /\b2000\b/.test(l) ? '2000' : /VX Ace/i.test(l) ? 'vxace' : /\bVX\b/.test(l) ? 'vx'
        : /\bXP\b/.test(l) ? 'xp' : /\bMZ\b/.test(l) ? 'mz' : /\bMV\b/.test(l) ? 'mv' : 'other';
 }
 // sessionStorage flag: this tab arrives through the Assets | Events switch with a game link.

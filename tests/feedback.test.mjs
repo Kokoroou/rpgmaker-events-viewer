@@ -60,3 +60,16 @@ test('browser label is short and matches the inbox short_text type', () => {
     assert.match(got, /^[\p{L}\p{N} .·()/_-]{1,60}$/u);
   }
 });
+
+test('Yes/No only picks the questions of step 2: both answers have them, and the body has no place for it', () => {
+  assert.deepEqual(Object.keys(plain(run('FB_ASKS'))).sort(), ['no', 'yes']);
+  for (const a of ['yes', 'no']) {
+    assert.match(run(`FB_ASKS.${a}.rate`), /rate MakerLens Events\?$/);
+    assert.match(run(`FB_ASKS.${a}.follow`), /\?$/);
+  }
+  assert.equal(run('FB_USE_AT'), 2);
+  assert.equal(typeof run('Feedback.noteUse'), 'function');
+  // A comment sent without a star is an idea with no rating; nothing about the answer is added.
+  const idea = plain(run(`fbBody({ kind: 'idea', rating: null, comment: 'x', ref: '', answer: 'no' }, 2, 'en', '')`));
+  assert.deepEqual(idea, { project: 'makerlens-events', kind: 'idea', rating: null, comment: 'x', lang: 'en', meta: { opens: '2' } });
+});

@@ -164,6 +164,7 @@ const Player = {
     this.el.root.classList.remove('pl-ov', 'pl-idle', 'pl-full');
     document.body.classList.remove('pl-open');
     if (this.lastFocus && this.lastFocus.focus) this.lastFocus.focus();
+    if (typeof Feedback !== 'undefined') Feedback.noteUse();   // a main feature used (js/feedback.js)
   },
 
   // Silence and forget the previous scene. cont: the next scene follows on, so the
