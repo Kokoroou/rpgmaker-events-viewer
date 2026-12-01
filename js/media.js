@@ -50,11 +50,21 @@ function sniffMime(buffer) {
 
 // Screen size: MZ keeps it in System.json; MV games set it with a plugin parameter
 // ("Screen Width", "screenWidth" …) in js/plugins.js; else MV's 816×624.
+// Several plugins may set it (Community_Basic, then YEP_CoreEngine): as in the game,
+// the last enabled one wins.
 function screenFromPlugins(text) {
-  const num = re => { const m = text.match(re); return m ? +m[1] : 0; };
-  const width = num(/"(?:Screen ?Width|screenWidth)\\?"\s*:\s*\\?"?(\d{3,4})/i);
-  const height = num(/"(?:Screen ?Height|screenHeight)\\?"\s*:\s*\\?"?(\d{3,4})/i);
-  return width && height ? { width, height } : null;
+  const read = s => {
+    const num = re => { const m = s.match(re); return m ? +m[1] : 0; };
+    const width = num(/"(?:Screen ?Width|screenWidth)\\?"\s*:\s*\\?"?(\d{3,4})/i);
+    const height = num(/"(?:Screen ?Height|screenHeight)\\?"\s*:\s*\\?"?(\d{3,4})/i);
+    return width && height ? { width, height } : null;
+  };
+  let list;
+  try { list = JSON.parse(text.slice(text.indexOf('['), text.lastIndexOf(']') + 1)); }
+  catch { return read(text); }   // not the editor's JSON list: the first size in the text
+  let size = null;
+  for (const p of list) if (p && p.status) size = read(JSON.stringify(p.parameters || {})) || size;
+  return size;
 }
 
 // The stage size a picture shows, or null to keep `stage` ({width, height, guess}).
