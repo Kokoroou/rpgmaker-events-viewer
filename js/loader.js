@@ -252,7 +252,13 @@ async function loadFiles(files, id, guard, name) {
     S.skit = null;
     Media.text('js/plugins.js').then(t => {
       if (id !== current || !t || t.indexOf('TRP_Skit') < 0) return;
-      S.skit = skitConfig(t);
+      const cfg = skitConfig(t);
+      if (!cfg) return;
+      S.skit = cfg;
+      // Equipment gives costumes (<costume:name> in its note): read the notes once.
+      for (const [kind, file] of [['w', 'Weapons'], ['a', 'Armors']]) {
+        Media.text(`data/${file}.json`).then(j => { if (j && id === current) skitEquipLoad(cfg, kind, j); });
+      }
     });
     if (typeof locLoad === 'function') {
       locLoad(root).then(loc => {

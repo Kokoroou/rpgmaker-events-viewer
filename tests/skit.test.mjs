@@ -88,3 +88,16 @@ test('a skit portrait counts as a picture when looking for scenes', () => {
   const list = [cmd('スキット スライドイン Ann t 右'), cmd('スキット 表示 Bob t 左'), ...say('a'), ...say('b'), ...say('c'), c(0, 0)];
   assert.equal(run('isSceneList')(JSON.parse(JSON.stringify(list))), true);
 });
+
+test('equipment notes <costume:name> dress the actor; a Change Equipment in the scene changes it', () => {
+  const run = setup();
+  run('S.actorStart = [null, null, { name: "Ann", classId: 1, equips: [0, 7, 0] }]');
+  run('globalThis').__armors = JSON.stringify([null, { id: 7, note: 'x <costume:shirt>' }, { id: 8, note: '<costume: tattoo >' }]);
+  run('skitEquipLoad(S.skit, "a", __armors)');
+  const steps = plain(run('sceneTimeline')([
+    cmd('スキット 表示 Ann t 左'), ...say('One'),
+    c(319, 0, [2, 2, 8]), cmd('スキット 表示 Ann t 左'), ...say('Two'), c(0, 0),
+  ], () => null));
+  assert.deepEqual(names(steps[0]).slice(2), ['busts/ann/costume_shirt_normal']);
+  assert.deepEqual(names(steps[1]).slice(2), ['busts/ann/costume_bare_normal', 'busts/ann/costume_tattoo_normal']);   // the shirt is replaced: the default bare costume is back
+});

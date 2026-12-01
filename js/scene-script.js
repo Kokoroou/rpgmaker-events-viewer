@@ -83,7 +83,7 @@ function skitConfigOf() { return typeof S !== 'undefined' && S.skit ? S.skit : n
 const SKIT_BASE_ID = 20000;
 function scenePicsOf(st) {
   const out = clonePics(st.pics), cfg = skitConfigOf();
-  if (cfg && st.skit) skitPictures(cfg, st.skit).forEach((p, k) => { out[SKIT_BASE_ID + k] = p; });
+  if (cfg && st.skit) skitPictures(cfg, st.skit, file => { const a = cfg.actorId[file] && sceneActor(st, cfg.actorId[file]); return a ? a.equips : null; }).forEach((p, k) => { out[SKIT_BASE_ID + k] = p; });
   return out;
 }
 
