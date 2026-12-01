@@ -16,7 +16,7 @@ const MAP_FILE  = /^Map(\d{3})\.(json|rvdata2|rvdata|rxdata)$|^Map(\d{4})\.(lmu)
 const DATA_FILE = /^(MapInfos|Actors|System|CommonEvents|Map\d{3})\.(json|rvdata2|rvdata|rxdata)$|^(RPG_RT\.(ldb|lmt)|Map\d{4}\.lmu)$/i;
 // Folders a game ships that never hold data/: skipped when looking for it.
 const SKIP_DIRS = /^(img|audio|graphics|movies|fonts|effects|icon|js|css|save|locales?|node_modules|\.git|charset|chipset|faceset|picture|panorama|music|sound|battle2?|battlecharset|battleweapon|monster|backdrop|movie|system2?|title|gameover|frame)$/i;
-const DATA_DEPTH = 3;   // root/, game/, game/www/, game/www/data/
+const DATA_DEPTH = 4;   // root/, a/, a/game/, a/game/www/, a/game/www/data/ (a release folder inside a release folder)
 
 let seq = 0;                // id of the latest load started
 let current = 0;            // id of the load whose game is on screen (set by commit)
