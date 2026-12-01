@@ -304,3 +304,9 @@ test('an MZ plugin command that shows a picture by file name makes a scene and a
   const steps = timeline(list);
   assert.deepEqual(steps.map(s => Object.values(s.pics).map(p => p.name)), [['a/one'], ['a/two'], []]);
 });
+
+test('plugin pictures are marked to be fitted and centred by the player', () => {
+  const { timeline } = setup();
+  const steps = timeline([c(357, 0, ['Pics', 'DisplayPic', 'Show', { picname: 'p', pictype: 'EVENT' }]), ...say(['x']), c(0, 0)]);
+  assert.equal(Object.values(steps[0].pics)[0].fit, true);
+});

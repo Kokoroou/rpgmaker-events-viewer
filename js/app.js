@@ -177,13 +177,14 @@ function setSceneEntry(entry) {
 }
 
 // The toolbar's Play button, next to Load save: shown while there is something to play.
-// It plays the page on screen; with none (the event list), this map's first scene, else the
-// game's first. Auto play, and the player runs on into the next scenes (findScenes order).
+// It plays the page on screen; with none (the event list), the game's first scene (the
+// sidebar's first, so the run goes through all of them: starting at a map's scene would
+// leave the common events, which come first, behind). Auto play, and the player runs on
+// into the next scenes (findScenes order).
 function playTarget() {
   if (S.sceneEntry) return { entry: S.sceneEntry };
   const all = findScenes();
-  const here = all.find(sc => sc.kind === 'map' && sc.mapId === S.selectedMapId);
-  return (here || all[0]) ? { scene: here || all[0], n: all.length } : null;
+  return all[0] ? { scene: all[0], n: all.length } : null;
 }
 function syncPlay() {
   if (!EL.scenePlay) return;

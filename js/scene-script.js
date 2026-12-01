@@ -647,7 +647,7 @@ function sceneNext(st, getCommon, plain) {
       case 357: {   // MZ plugin command that shows / erases a picture by file name
         const pp = pluginPicture(cmd);
         if (!pp) break;
-        if (pp.show) st.pics[pp.show.id] = Object.assign({ name: pp.show.name, dur: 0 }, scenePlace([0, '', 0, 0, 0, 0], st));
+        if (pp.show) st.pics[pp.show.id] = Object.assign({ name: pp.show.name, dur: 0, fit: true }, scenePlace([0, '', 0, 0, 0, 0], st));
         else for (const k of Object.keys(st.pics).map(Number)) if (k >= 5000 && (pp.erase === null || k === pp.erase)) delete st.pics[k];
         changed = picsMoved = true;
         break;
