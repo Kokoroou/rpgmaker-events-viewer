@@ -265,6 +265,14 @@ test('findDataFiles finds www/data without walking img/ or audio/, and reads not
   assert.equal(await files.find(f => f.name === 'Map001.json').text(), '{"events":[]}');
 });
 
+test('findDataFiles finds data/ four folders down (a release folder inside a release folder)', async () => {
+  const root = dir({
+    'Release v1': { Release: { 'Game.exe': '', locales: {}, www: { img: {}, data: { 'Map001.json': '{"events":[]}', 'Map100.json': '{"events":[]}', 'System.json': '{}' } } } },
+  }, []);
+  const files = await get0('findDataFiles')(root, get0('FS_HANDLE'));
+  assert.deepEqual(plain(files.map(f => f._dragPath).sort()), ['Release v1/Release/www/data/Map001.json', 'Release v1/Release/www/data/Map100.json', 'Release v1/Release/www/data/System.json']);
+});
+
 test('findDataFiles: an XP/VX/VX Ace game folder gives its archive, or its Data/*.rvdata2', async () => {
   const listed = [];
   const root = dir({ 'Game.exe': '', 'Game.rgss3a': 'x', Graphics: { Pictures: { 'a.png': '' } }, Audio: { BGM: {} } }, listed);
