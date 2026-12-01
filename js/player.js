@@ -481,10 +481,6 @@ const Player = {
       ? `pl-pos-${msg.position} pl-bg-${msg.background}${msg.scroll ? ' pl-scroll' : ''}`
       : 'pl-pos-2 pl-bg-2 pl-only-choices';
     el.msg.style.height = msg && !msg.scroll ? PLAYER_MSG_H + 'px' : '';
-    // A message window narrower than the screen (Yanfly's Default Width) is centred.
-    const mw = msg && !msg.scroll && typeof S !== 'undefined' && S.msgWidth;
-    const gap = mw && mw < this.W ? Math.floor((this.W - mw) / 2) + 'px' : '';
-    el.msg.style.left = el.msg.style.right = gap;
     el.shown.textContent = msg ? msg.text : '';
     el.rest.textContent = '';
     el.namebox.hidden = !(msg && msg.name);

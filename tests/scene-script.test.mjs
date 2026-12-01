@@ -317,18 +317,6 @@ test('a popup command opening a line is dropped, its text stays', () => {
   assert.equal(steps[0].msg.text, 'Bonus+1\nNext');
 });
 
-test('the message window width comes from Yanfly Message Core, only when enabled and a plain number', () => {
-  const { run } = setup();
-  const w = (status, width) => {
-    run('globalThis').__p = 'var $plugins = ' + JSON.stringify([{ name: 'YEP_MessageCore', status, parameters: { 'Default Width': width } }]) + ';';
-    return run('yepMessageWidth(__p)');
-  };
-  assert.equal(w(true, '850'), 850);
-  assert.equal(w(false, '850'), null);
-  assert.equal(w(true, 'Graphics.boxWidth'), null);
-  assert.equal(w(true, ''), null);
-  assert.equal(run('yepMessageWidth("not plugins")'), null);
-});
 
 test('message lines that end in a space are joined, other line ends stay', () => {
   const { timeline } = setup();
