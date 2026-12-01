@@ -414,16 +414,20 @@ function scenePluginCommand(st, text) {
   else if (cmd === 'P_D_FILENAME') st.dname = a.slice(1).join(' ');
 }
 
-// The picture number a command means (P_VARIABLE_VALID: the variable's value, when known).
+// The picture number a command means (P_VARIABLE_VALID: the variable's value). With
+// the variable unknown the number is unknown too (null): the game keeps stand-up
+// pictures there, which this scene does not show, so a face on its own would stay on
+// the stage with nothing to erase it.
 function scenePicId(st, id) {
-  return st.picVar && typeof st.vars[id] === 'number' ? st.vars[id] : id;
+  if (!st.picVar) return id;
+  return typeof st.vars[id] === 'number' ? st.vars[id] : null;
 }
 
 // The pictures a Move / Erase Picture applies to (P_TARGET_* applies once).
 function scenePicTargets(st, id) {
   const t = st.target;
   st.target = null;
-  if (!t) return [scenePicId(st, id)];
+  if (!t) { const n = scenePicId(st, id); return n === null ? [] : [n]; }
   return Object.keys(st.pics).map(Number).filter(n =>
     t.all || (t.ids ? t.ids.indexOf(n) >= 0 : n >= t.from && n <= t.to));
 }
@@ -611,6 +615,7 @@ function sceneNext(st, getCommon, plain) {
       case 222: st.fade = false; changed = true; break;
       case 231: {   // an empty name clears the picture, like the game
         const id = scenePicId(st, p[0]), name = scenePicName(st, p[1]);
+        if (id === null) break;   // P_VARIABLE_VALID with the number's variable unknown
         if (name) st.pics[id] = Object.assign({ name, dur: 0 }, scenePlace(p, st));
         else delete st.pics[id];
         changed = picsMoved = true;
