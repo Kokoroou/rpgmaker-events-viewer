@@ -25,7 +25,7 @@ function skitConfig(text) {
   const base = on('TRP_SkitConfig');
   if (!base || !on('TRP_Skit')) return null;
   const cfg = { files: {}, names: {}, x: {}, defX: 'center', defExp: skitParam(base.useDefaultExpression) === true,
-    scale: (+base.bustsScale || 100) / 100, types: {}, typeOf: {}, defaults: {}, invalid: {} };
+    scale: (+base.bustsScale || 100) / 100, types: {}, typeOf: {}, defaults: {}, invalid: {}, actorId: {}, equip: { w: {}, a: {} } };
   for (const a of skitParam(base.SkitActorSettings) || []) {
     if (!a || typeof a !== 'object') continue;
     const file = a.fileName || a.inputName || a.name;
@@ -49,6 +49,7 @@ function skitConfig(text) {
       const arr = k => (typeof a[k] === 'string' ? skitParam(a[k]) : a[k]) || [];
       cfg.defaults[a.fileName] = arr('defaultCostumes');
       cfg.invalid[a.fileName] = arr('invalidPose');
+      if (+a.actorId) cfg.actorId[a.fileName] = +a.actorId;
     }
   }
   return cfg;
@@ -131,10 +132,29 @@ function skitCommand(s, cfg, args) {
   }
 }
 
-// The costumes an actor wears: the settings' own, then the commands' in order.
-function skitCostumes(cfg, s, file) {
+// Equipment notes `<costume:name>` (Weapons.json / Armors.json: arrays of items with notes)
+// → cfg.equip, which skitCostumes() looks up. Items without the note are left out.
+function skitEquipLoad(cfg, kind, text) {
+  let list;
+  try { list = JSON.parse(text.replace(/^﻿/, '')); } catch { return; }
+  if (!Array.isArray(list)) return;
+  for (const it of list) {
+    const m = it && /<costume:\s*([^>\s]+)\s*>/i.exec(String(it.note || ''));
+    if (m) cfg.equip[kind][it.id] = m[1];
+  }
+}
+
+// The costume names the equipment of an actor gives: equips = item ids by slot (0 the weapon).
+function skitEquipCostumes(cfg, equips) {
+  const out = [];
+  (equips || []).forEach((id, slot) => { const c = id && cfg.equip[slot === 0 ? 'w' : 'a'][id]; if (c) out.push(c); });
+  return out;
+}
+
+// The costumes an actor wears: the settings' own, the equipment's, then the commands' in order.
+function skitCostumes(cfg, s, file, equipCostumes) {
   const out = (cfg.defaults[file] || []).slice();
-  for (const c of s.cos[file] || []) {
+  for (const c of (equipCostumes || []).concat(s.cos[file] || [])) {
     const none = c.indexOf('NONE_') === 0, type = none ? c.slice(5) : cfg.typeOf[c];
     if (type && cfg.types[type]) for (const x of cfg.types[type].costumes) { const i = out.indexOf(x); if (i >= 0) out.splice(i, 1); }
     if (!none) out.push(c);
@@ -144,7 +164,7 @@ function skitCostumes(cfg, s, file) {
 
 // The layers on stage, as pictures for the player: origin 2 = bottom centre, skit = x is
 // a fraction of the screen width and y an offset from its bottom edge.
-function skitPictures(cfg, s) {
+function skitPictures(cfg, s, equipsOf) {
   const pics = [];
   for (const file of s.order) {
     const a = s.act[file];
@@ -153,7 +173,7 @@ function skitPictures(cfg, s) {
     const names = [a.pose];
     if (a.exp) names.push(`${a.pose}_${a.exp}`);
     if ((cfg.invalid[file] || []).indexOf(a.pose) < 0) {
-      const list = skitCostumes(cfg, s, file).map(c => ({ c, p: (cfg.types[cfg.typeOf[c]] || {}).priority || 1 }));
+      const list = skitCostumes(cfg, s, file, skitEquipCostumes(cfg, equipsOf && equipsOf(file))).map(c => ({ c, p: (cfg.types[cfg.typeOf[c]] || {}).priority || 1 }));
       list.sort((u, v) => u.p - v.p);
       for (const l of list) names.push(`costume_${l.c}_${a.pose}`);
     }
