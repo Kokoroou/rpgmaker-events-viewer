@@ -69,6 +69,8 @@ function showDetail(nodeData) {
         const row = el('div', 'detail-choice-item');
         row.appendChild(el('span', 'detail-choice-num', `${i+1}`));
         row.appendChild(el('span', '', resolveTextCodes(c)));
+        const h = nodeData.hints && nodeData.hints[i];
+        if (h && h.length) row.appendChild(el('span', 'detail-choice-hint', ` (${h.join('; ')})`));
         cw.appendChild(row);
       });
       body.appendChild(cw);

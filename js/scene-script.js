@@ -34,6 +34,8 @@ const SCENE_MAX_DEPTH = 20;
 const SCENE_LOOKAHEAD = 400;            // steps tried ahead per option
 const SCENE_LOOKAHEAD_COMMANDS = 20000;
 const SCENE_LOOKAHEAD_BUDGET = 400000;  // commands tried ahead per timeline: then unknown checks take "true"
+const SCENE_POPUP_X = 800;             // a picture shown at or beyond this x and moved in is a one-message popup
+const SCENE_POPUP_SLIDE = 100;         // … and moved in by at least this much (a panel that only settles in place stays)
 const SCENE_MAX_FRAMES = 240;           // animation frames kept per step
 
 // ctx: { mapId, evId } of a map event page (its self switches), or nothing.
@@ -558,20 +560,28 @@ function sceneNext(st, getCommon, plain) {
     picsMoved = false;
   };
   // While looking ahead (plain) only the pictures are read, right away: no copies.
-  const step = (msg, choices) => plain ? { msg, choices, pics: st.pics } : ({
-    msg, choices, sounds, anim: anim.length ? anim : null,
-    pics: scenePicsOf(st), bgm: st.bgm, bgs: st.bgs, fade: st.fade,
-    state: cloneSceneState(st),
-  });
+  // A notification that slides in from beyond the right edge (the Show Picture is out
+  // there, the Move Picture brings it in) is shown for one message: the game hides it
+  // on its own, and nothing in the data says when.
+  const step = (msg, choices) => {
+    if (msg || choices) sceneDropPopups(st);
+    const out = plain ? { msg, choices, pics: st.pics } : {
+      msg, choices, sounds, anim: anim.length ? anim : null,
+      pics: scenePicsOf(st), bgm: st.bgm, bgs: st.bgs, fade: st.fade,
+      state: cloneSceneState(st),
+    };
+    if (msg || choices) for (const id in st.pics) if (st.pics[id].popup) st.pics[id].shown = true;
+    return out;
+  };
   // Show Choices (102): [choices, cancelType, defaultType, …]. The richest branch is
   // taken until the viewer picks another one (sceneChoose).
   const choicesOf = cmd => {
-    const p = cmd.parameters || [], items = (p[0] || []).map(t => sceneText(t, st));
+    const p = cmd.parameters || [], parts = (p[0] || []).map(choiceParts), items = parts.map(c => sceneText(c.text, st));
     const def = p[2] >= 0 && p[2] < items.length ? p[2] : 0;
     const chosen = plain || items.length < 2 ? def : sceneBestChoice(st, cmd.indent || 0, items.length, def, getCommon);
     const top = st.frames[st.frames.length - 1];
     top.branch[cmd.indent || 0] = chosen;
-    return { items, chosen, indent: cmd.indent || 0, frame: st.frames.length - 1 };
+    return { items, hints: parts.map(c => c.hints), chosen, indent: cmd.indent || 0, frame: st.frames.length - 1 };
   };
 
   while (st.frames.length) {
@@ -645,7 +655,9 @@ function sceneNext(st, getCommon, plain) {
         let moved = false;
         for (const id of scenePicTargets(st, p[0])) {
           if (!st.pics[id]) continue;
-          Object.assign(st.pics[id], scenePlace(p, st), { dur: +p[10] || 0 });
+          const pic = st.pics[id], from = pic.x;
+          Object.assign(pic, scenePlace(p, st), { dur: +p[10] || 0 });
+          if (from >= SCENE_POPUP_X && from - pic.x >= SCENE_POPUP_SLIDE && pic.dur > 0) pic.popup = true;
           moved = true;
         }
         if (!moved) break;
@@ -710,6 +722,11 @@ function sceneNext(st, getCommon, plain) {
   }
   // After the last message: a closing picture or sound still gets its own step.
   return changed ? step(null, null) : null;
+}
+
+// Pictures marked as popups (see sceneNext) that a message has already shown go away.
+function sceneDropPopups(st) {
+  for (const id in st.pics) if (st.pics[id].shown) delete st.pics[id];
 }
 
 function sceneRun(st, getCommon) {

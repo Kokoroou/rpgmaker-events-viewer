@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { c, load, plain } from './helpers.mjs';
 
 function setup(commons = {}) {
-  const run = load(['constants.js', 'scenes.js', 'scene-script.js']);
+  const run = load(['constants.js', 'parser.js', 'scenes.js', 'scene-script.js']);
   run(`var S = { actors: ['', 'Harold'], variables: [], switches: [], commonEvents: [], maps: new Map() }`);
   run('globalThis').__commons = commons;
   const timeline = list => plain(run('sceneTimeline')(list, id => commons[id] || null));
@@ -322,4 +322,32 @@ test('message lines that end in a space are joined, other line ends stay', () =>
   const { timeline } = setup();
   const s = timeline(say(['Ann', '"The quick brown fox jumps over ', 'the lazy dog and ', 'runs away."', 'Next line.']));
   assert.equal(s[0].msg.text, ['Ann', '"The quick brown fox jumps over the lazy dog and runs away."', 'Next line.'].join('\n'));
+});
+
+test('a picture that slides in from beyond the right edge is shown for one message only', () => {
+  const { timeline } = setup();
+  const steps = timeline([
+    pic(1, 'girl', 400, 10),
+    c(231, 0, [11, 'badge', 0, 0, 800, 350, 100, 100, 255, 0]), c(232, 0, [11, 0, 0, 0, 580, 350, 100, 100, 255, 0, 10, false]),
+    ...say(['One']), ...say(['Two']), ...say(['Three']), c(0, 0),
+  ]);
+  assert.deepEqual(steps.map(s => Object.keys(s.pics)), [['1', '11'], ['1'], ['1']]);
+});
+
+test('a picture moved in from the left, shown inside the screen or only settling in place stays', () => {
+  const { timeline } = setup();
+  const steps = timeline([
+    c(231, 0, [2, 'a', 0, 0, -300, 0, 100, 100, 255, 0]), c(232, 0, [2, 0, 0, 0, 0, 0, 100, 100, 255, 0, 10, false]),
+    c(231, 0, [3, 'b', 0, 0, 700, 0, 100, 100, 255, 0]), c(232, 0, [3, 0, 0, 0, 500, 0, 100, 100, 255, 0, 10, false]),
+    c(231, 0, [4, 'panel', 0, 0, 800, 0, 100, 100, 255, 0]), c(232, 0, [4, 0, 0, 0, 770, 0, 100, 100, 255, 0, 30, false]),
+    ...say(['One']), ...say(['Two']), c(0, 0),
+  ]);
+  assert.deepEqual(steps.map(s => Object.keys(s.pics)), [['2', '3', '4'], ['2', '3', '4']]);
+});
+
+test('choices come without their rules, which come as hints', () => {
+  const { timeline } = setup();
+  const [step] = timeline([c(102, 0, [['A', 'en(s[1])B'], -1, -1, 1, 1]), c(402, 0, [0, 'A']), c(402, 0, [1, 'B']), c(404, 0)]);
+  assert.deepEqual(step.choices.items, ['A', 'B']);
+  assert.deepEqual(step.choices.hints, [[], ['enabled if switch #1 is ON']]);
 });

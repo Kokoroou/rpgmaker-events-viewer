@@ -29,6 +29,31 @@ function resolveTextCodes(str) {
     });
 }
 
+// MPP_ChoiceEX writes a choice's rule inside its text: "if(cond)" hides it when false,
+// "en(cond)" greys it out; cond reads switches as s[n] and variables as v[n].
+// Returns the text without the rules and a plain-words hint for each.
+function choiceParts(str) {
+  const hints = [];
+  const text = String(str == null ? '' : str).replace(/\s*\b(if|en)\(([^)]*)\)/g, (_, kind, cond) => {
+    hints.push((kind === 'if' ? 'shown if ' : 'enabled if ') + choiceCondition(cond));
+    return '';
+  }).trim();
+  return { text, hints };
+}
+
+function choiceCondition(cond) {
+  const hasS = typeof S !== 'undefined';
+  const name = (list, n, word) => (hasS && list && list[n]) || `${word} #${n}`;
+  const bare = cond.trim().match(/^(!?)\s*s\[(\d+)\]$/);
+  if (bare) return `${name(hasS && S.switches, +bare[2], 'switch')} is ${bare[1] ? 'OFF' : 'ON'}`;
+  const words = { '==': ' = ', '===': ' = ', '!=': ' ≠ ', '!==': ' ≠ ', '>=': ' ≥ ', '<=': ' ≤ ', '<': ' < ', '>': ' > ', '&&': ' and ', '||': ' or ' };
+  return cond.trim()
+    .replace(/\bs\[(\d+)\]/g, (_, n) => name(hasS && S.switches, +n, 'switch'))
+    .replace(/\bv\[(\d+)\]/g, (_, n) => name(hasS && S.variables, +n, 'variable'))
+    .replace(/\s*(===?|!==?|>=|<=|<|>|&&|\|\|)\s*/g, (_, op) => words[op])
+    .replace(/\s+/g, ' ');
+}
+
 // Parse a single event page command list → { nodes, edges }
 // prefix: unique string to namespace node IDs
 function parseEventPage(list, prefix) {
@@ -84,8 +109,9 @@ function parseEventPage(list, prefix) {
         case CMD.SHOW_CHOICES: {
           const id = nid();
           const allChoices = (cmd.parameters && cmd.parameters[0]) || [];
-          const choices = allChoices.filter(c => c !== '');
-          add({ id, type: 'choice', choices });
+          const choices = allChoices.filter(c => c !== '').map(c => choiceParts(c).text);
+          const hints = allChoices.filter(c => c !== '').map(c => choiceParts(c).hints);
+          add({ id, type: 'choice', choices, hints });
           i++;
           const ends = [];
 
@@ -95,7 +121,7 @@ function parseEventPage(list, prefix) {
             if (c.code === CMD.WHEN_CHOICE && c.indent === indent) {
               const ci    = c.parameters[0];
               // Index into the unfiltered list: a blank choice before this one must not shift it.
-              const clabel = allChoices[ci] || c.parameters[1] || `Choice ${ci + 1}`;
+              const clabel = choiceParts(allChoices[ci] || c.parameters[1] || '').text || `Choice ${ci + 1}`;
               i++;
               const sub = parseBlock(i, indent + 1);
               i = sub.nextIdx;

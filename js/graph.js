@@ -292,6 +292,9 @@ function watchGraphSize(container) {
   }).observe(container);
 }
 
+// "  (shown if …)" after a choice that carries a rule
+function hintText(h) { return h && h.length ? `  (${h.join('; ')})` : ''; }
+
 function nodeLabel(n) {
   switch (n.type) {
     case 'dialogue': {
@@ -301,7 +304,7 @@ function nodeLabel(n) {
       return (spk + txt).trim() || '(empty text)';
     }
     case 'choice': {
-      const full = n.choices.map((c, i) => `${i+1}. ${formatText(c)}`).join('\n');
+      const full = n.choices.map((c, i) => `${i+1}. ${formatText(c)}${hintText(n.hints && n.hints[i])}`).join('\n');
       return full.length > 120 ? full.slice(0, 120) + '…' : full;
     }
     case 'condition': return n.label;
