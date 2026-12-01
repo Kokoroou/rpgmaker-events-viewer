@@ -158,3 +158,5 @@ body.pl-open { overflow: hidden; }
   #pl-seek { grid-area: seek; margin: 2px 0 4px; }
   .pl-nav { grid-area: nav; justify-self: center; }
 }
+
+.pl-choice-hint { display: block; margin-top: 2px; font-size: 12px; opacity: .65; }

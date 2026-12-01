@@ -511,6 +511,13 @@ const Player = {
         b.type = 'button';
         b.className = 'pl-choice' + (k === choices.chosen ? ' chosen' : '');
         b.textContent = t || `Choice ${k + 1}`;
+        const h = choices.hints && choices.hints[k];
+        if (h && h.length) {
+          const small = document.createElement('small');
+          small.className = 'pl-choice-hint';
+          small.textContent = h.join('; ');
+          b.appendChild(small);
+        }
         b.title = k < 9 ? `Key ${k + 1}` : '';
         b.addEventListener('click', e => { e.stopPropagation(); this.choose(k); });
         el.choices.appendChild(b);
