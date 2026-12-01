@@ -496,6 +496,16 @@ function sceneText(str, st) {
     .replace(/\u0000/g, '\\');
 }
 
+// js/plugins.js text → the message window width (game pixels) that Yanfly's Message Core
+// sets ("Default Width", a plain number), or null: the game then uses the whole screen.
+function yepMessageWidth(text) {
+  let list;
+  try { list = JSON.parse(text.slice(text.indexOf('['), text.lastIndexOf(']') + 1)); } catch { return null; }
+  const p = Array.isArray(list) && list.find(x => x && x.name === 'YEP_MessageCore' && x.status);
+  const w = p && p.parameters && p.parameters['Default Width'];
+  return /^\s*\d+\s*$/.test(w) && +w > 0 ? +w : null;
+}
+
 // Show Text (101): [faceName, faceIndex, background, position, speakerName (MZ)].
 function sceneMessage(p, lines, st) {
   let raw = lines.join('\n'), name = p[4] || '';
