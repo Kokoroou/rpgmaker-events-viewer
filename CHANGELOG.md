@@ -1,5 +1,44 @@
 # Changelog
 
+## [1.1.0](https://github.com/Kokoroou/rpgmaker-events-viewer/compare/v1.0.0...v1.1.0) (2026-12-01)
+
+
+### Features
+
+* count every feature use with the engine, all names from one code table ([#67](https://github.com/Kokoroou/rpgmaker-events-viewer/issues/67)) ([c81f6c3](https://github.com/Kokoroou/rpgmaker-events-viewer/commit/c81f6c3f30b21b381f2494683045104c4f652784))
+* **faq:** list-style answers, pinned family header, new share image ([#57](https://github.com/Kokoroou/rpgmaker-events-viewer/issues/57)) ([0ad5381](https://github.com/Kokoroou/rpgmaker-events-viewer/commit/0ad538116802f185639197df33ef9374d71b4407))
+* **faq:** share the theme with the family and use the family header and footer ([#56](https://github.com/Kokoroou/rpgmaker-events-viewer/issues/56)) ([e4393db](https://github.com/Kokoroou/rpgmaker-events-viewer/commit/e4393db6ba77aac95acf9e19b6f0a724e640a7fe))
+* feedback card after use (Yes/No, then stars) and the shared rgss engine code ([#69](https://github.com/Kokoroou/rpgmaker-events-viewer/issues/69)) ([da0defd](https://github.com/Kokoroou/rpgmaker-events-viewer/commit/da0defd6c4f4b284dd37bb941eeb7393c8c160a6))
+* link the step-by-step MakerLens guides from the FAQ ([#70](https://github.com/Kokoroou/rpgmaker-events-viewer/issues/70)) ([7f583b3](https://github.com/Kokoroou/rpgmaker-events-viewer/commit/7f583b33f313b8fd9219f02f3d7e67cd0f9c4300))
+* MakerLens redesign layer for Events ([#54](https://github.com/Kokoroou/rpgmaker-events-viewer/issues/54)) ([adb6840](https://github.com/Kokoroou/rpgmaker-events-viewer/commit/adb6840192f27347459a4e19f4d6acd2fd7506b9))
+* one counter name per game opened, 2000 vs 2003, and error details for bug reports ([#66](https://github.com/Kokoroou/rpgmaker-events-viewer/issues/66)) ([7f714f0](https://github.com/Kokoroou/rpgmaker-events-viewer/commit/7f714f08855f8c5b9336c657badf85cdb3314130))
+* Play in the toolbar, video-player controls with full screen, Load save ([#60](https://github.com/Kokoroou/rpgmaker-events-viewer/issues/60)) ([5d4b753](https://github.com/Kokoroou/rpgmaker-events-viewer/commit/5d4b753337d01b3a5cbcd7d231c91f2ae9480053))
+* show TRP_Skit stand-up portraits in the scene player ([#76](https://github.com/Kokoroou/rpgmaker-events-viewer/issues/76)) ([20eb271](https://github.com/Kokoroou/rpgmaker-events-viewer/commit/20eb271349dde25f5732bc24ef005f9a745130f6))
+* use the new home makerlens.kokoroou.com ([#62](https://github.com/Kokoroou/rpgmaker-events-viewer/issues/62)) ([8d4b75f](https://github.com/Kokoroou/rpgmaker-events-viewer/commit/8d4b75f8d0b6f5c82410ecd98eac04bbb9ee3d20))
+* versions in release order, new share image, family header in the app ([#58](https://github.com/Kokoroou/rpgmaker-events-viewer/issues/58)) ([c7247f0](https://github.com/Kokoroou/rpgmaker-events-viewer/commit/c7247f084ab0dff20bf9b8c9d497db232469b626))
+
+
+### Bug Fixes
+
+* centre plugin pictures and play every scene from Play ([#74](https://github.com/Kokoroou/rpgmaker-events-viewer/issues/74)) ([625151f](https://github.com/Kokoroou/rpgmaker-events-viewer/commit/625151f2ce2fb7759f17ea83bacaf5cbb02da979))
+* draw the message window at the width Yanfly Message Core sets ([#78](https://github.com/Kokoroou/rpgmaker-events-viewer/issues/78)) ([ea26657](https://github.com/Kokoroou/rpgmaker-events-viewer/commit/ea2665787435963e3a309ad00cee6974ec4859ac))
+* dress skit portraits in the costumes their equipment gives ([#77](https://github.com/Kokoroou/rpgmaker-events-viewer/issues/77)) ([005cd42](https://github.com/Kokoroou/rpgmaker-events-viewer/commit/005cd42e2e872ec494534b2246294645bc6135aa))
+* find data/ in a release folder nested inside another one ([#75](https://github.com/Kokoroou/rpgmaker-events-viewer/issues/75)) ([1e4657a](https://github.com/Kokoroou/rpgmaker-events-viewer/commit/1e4657a5ad9aa2196e6d3ad34a4359e54e7bf0d7))
+* find scenes whose pictures come from an MZ plugin command ([#73](https://github.com/Kokoroou/rpgmaker-events-viewer/issues/73)) ([d058b25](https://github.com/Kokoroou/rpgmaker-events-viewer/commit/d058b2581d065a4f6d3a34dce9ae1e787ef24461))
+* join message lines a tool wrapped for a narrower window ([#79](https://github.com/Kokoroou/rpgmaker-events-viewer/issues/79)) ([3bb8f53](https://github.com/Kokoroou/rpgmaker-events-viewer/commit/3bb8f53d3d87534755a068711832d9cee465cc6d))
+* link Terms and Copyright and ask for no personal info in feedback ([#65](https://github.com/Kokoroou/rpgmaker-events-viewer/issues/65)) ([f5c12e2](https://github.com/Kokoroou/rpgmaker-events-viewer/commit/f5c12e2928e50208b04deef32384975aa29cf021))
+* link the Legal notice from the start screen and About ([#64](https://github.com/Kokoroou/rpgmaker-events-viewer/issues/64)) ([c9b978f](https://github.com/Kokoroou/rpgmaker-events-viewer/commit/c9b978f2e471d96163095199816985e2be2662de))
+* shorten the start title and add desktop screenshots to the README ([#61](https://github.com/Kokoroou/rpgmaker-events-viewer/issues/61)) ([15a3959](https://github.com/Kokoroou/rpgmaker-events-viewer/commit/15a3959e15517b20dc88c52027cd2e930bfabc7d))
+* shorter start screen subtitle, no "read-only" note, theme button without ring ([#59](https://github.com/Kokoroou/rpgmaker-events-viewer/issues/59)) ([818c18d](https://github.com/Kokoroou/rpgmaker-events-viewer/commit/818c18df1cd7b158827d37f40669661a17065911))
+* show picked folder names in the status line as text ([#63](https://github.com/Kokoroou/rpgmaker-events-viewer/issues/63)) ([ada4069](https://github.com/Kokoroou/rpgmaker-events-viewer/commit/ada40692b3f2e25a669179764092b96a7b0c7950))
+* skip pictures whose number variable is unknown under P_VARIABLE_VALID ([#72](https://github.com/Kokoroou/rpgmaker-events-viewer/issues/72)) ([5d037b6](https://github.com/Kokoroou/rpgmaker-events-viewer/commit/5d037b6a1f454642ac53bf33ce4e39ae6ab1d7df))
+* use the last enabled plugin's screen size ([#71](https://github.com/Kokoroou/rpgmaker-events-viewer/issues/71)) ([16ac75e](https://github.com/Kokoroou/rpgmaker-events-viewer/commit/16ac75ecbb236c3a5223464e5e348933093b04bd))
+
+
+### Reverts
+
+* drop the narrower message window ([#80](https://github.com/Kokoroou/rpgmaker-events-viewer/issues/80)) ([9c6f55f](https://github.com/Kokoroou/rpgmaker-events-viewer/commit/9c6f55fe38acf153a2e10b28b0431f8b0227c0a1))
+
 ## 1.0.0 (2026-11-24)
 
 
