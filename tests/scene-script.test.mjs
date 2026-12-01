@@ -252,6 +252,15 @@ test('PictureVariableSetting: picture numbers from variables, file names with \\
   assert.equal(steps[0].pics[1].name, 'stand_3');
 });
 
+test('PictureVariableSetting: an unknown number variable shows nothing instead of the variable id', () => {
+  const { timeline } = setup();
+  const steps = timeline([
+    c(356, 0, ['P_VARIABLE_VALID']), pic(83, 'face'), c(356, 0, ['P_VARIABLE_INVALID']),
+    pic(70, 'cg'), ...say(['A']),
+  ]);
+  assert.deepEqual(ids(steps[0]), [70]);
+});
+
 test('HTML-like tags in messages: <br> breaks the line, other tags are dropped', () => {
   const { timeline } = setup();
   const steps = timeline([
