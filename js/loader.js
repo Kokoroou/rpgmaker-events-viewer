@@ -250,11 +250,8 @@ async function loadFiles(files, id, guard, name) {
     S.loc = null;
     // TRP_Skit stand-up portraits: the plugin settings, read once (skit.js).
     S.skit = null;
-    S.msgWidth = null;
     Media.text('js/plugins.js').then(t => {
-      if (id !== current || !t) return;
-      S.msgWidth = yepMessageWidth(t);   // the message window may be narrower than the screen
-      if (t.indexOf('TRP_Skit') < 0) return;
+      if (id !== current || !t || t.indexOf('TRP_Skit') < 0) return;
       const cfg = skitConfig(t);
       if (!cfg) return;
       S.skit = cfg;
