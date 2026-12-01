@@ -506,9 +506,16 @@ function yepMessageWidth(text) {
   return /^\s*\d+\s*$/.test(w) && +w > 0 ? +w : null;
 }
 
+// Message lines → text. A line that ends in a space was wrapped by a tool (a translation
+// patch, a word-wrap script) for a narrower window: it is joined to the next one so the
+// player's window wraps the text itself. Any other line end is the author's own break.
+function sceneJoinLines(lines) {
+  return lines.reduce((out, l, i) => i === 0 ? l : out + (/[ \t]$/.test(lines[i - 1]) ? '' : '\n') + l, '');
+}
+
 // Show Text (101): [faceName, faceIndex, background, position, speakerName (MZ)].
 function sceneMessage(p, lines, st) {
-  let raw = lines.join('\n'), name = p[4] || '';
+  let raw = sceneJoinLines(lines), name = p[4] || '';
   if (typeof locText === 'function') raw = locText(raw);   // plugin text keys first: the text may name the speaker
   const tag = raw.match(/\\n[cr]?<([^>]*)>/i);
   if (tag) { if (!name) name = tag[1]; raw = raw.replace(tag[0], '').replace(/^[ 	]+/, ''); }
