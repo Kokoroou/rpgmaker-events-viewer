@@ -310,3 +310,9 @@ test('plugin pictures are marked to be fitted and centred by the player', () => 
   const steps = timeline([c(357, 0, ['Pics', 'DisplayPic', 'Show', { picname: 'p', pictype: 'EVENT' }]), ...say(['x']), c(0, 0)]);
   assert.equal(Object.values(steps[0].pics)[0].fit, true);
 });
+
+test('a popup command opening a line is dropped, its text stays', () => {
+  const { timeline } = setup();
+  const steps = timeline([...say(['_pum[0,0,1,1,Normal]\u3000' + String.raw`\C[27]Bonus+1`, 'Next']), c(0, 0)]);
+  assert.equal(steps[0].msg.text, 'Bonus+1\nNext');
+});
