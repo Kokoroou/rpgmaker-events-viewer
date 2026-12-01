@@ -425,9 +425,18 @@ const Player = {
         });
       }
       img.dataset.origin = p.origin;
+      img.dataset.fit = p.fit ? '1' : '';
       img.style.left = p.x + 'px';
       img.style.top = p.y + 'px';
       img.style.transform = (p.origin === 1 ? 'translate(-50%, -50%) ' : '') + `scale(${p.sx / 100}, ${p.sy / 100})`;
+      // A picture a plugin shows by name (no place known): the whole stage, picture centred and fitted.
+      if (p.fit) {
+        img.style.width = img.style.height = '100%';
+        img.style.objectFit = 'contain';
+        img.style.objectPosition = '';
+      } else if (!pictureFrames(p.name)) {
+        img.style.width = img.style.height = img.style.objectFit = '';
+      }
       img.style.opacity = p.opacity / 255;
       img.style.mixBlendMode = ['normal', 'plus-lighter', 'multiply', 'screen'][p.blend] || 'normal';
       const d = animate && p.dur ? p.dur / 60 : 0;
@@ -439,6 +448,7 @@ const Player = {
   // frame big and the sheet sits at its top-left corner (object-fit: none), so position,
   // origin and zoom work on the frame like in the game.
   frame(img) {
+    if (img.dataset.fit) return;
     const f = pictureFrames(img.dataset.name);
     const one = f && img.naturalWidth;
     img.style.width = one ? Math.floor(img.naturalWidth / f.cols) + 'px' : '';
@@ -452,7 +462,7 @@ const Player = {
   // read). It happens at most once per game (Media.grown); otherwise the stage keeps
   // the game's screen and clips bigger pictures, like the game.
   grow(img) {
-    if (!this.screen || !img.complete || !img.naturalWidth || pictureFrames(img.dataset.name)) return;
+    if (!this.screen || !img.complete || !img.naturalWidth || img.dataset.fit || pictureFrames(img.dataset.name)) return;
     if (img.dataset.origin !== '0' || img.style.left !== '0px' || img.style.top !== '0px') return;
     const s = stageFromPicture(this.screen, img.naturalWidth, img.naturalHeight);
     if (!s) return;
