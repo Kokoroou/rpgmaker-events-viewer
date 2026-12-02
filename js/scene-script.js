@@ -312,12 +312,14 @@ function sceneSiblings(list, at, indent) {
   return out;
 }
 
+// A switch a script condition reads, with its number.
+const SCENE_SWITCH_READ = /\$gameSwitches\s*(?:\.value\(|\._data\[)\s*(\d+)\s*[)\]]/g;
+
 // Does the list, or a common event it calls, check switch id?
 function sceneChecksSwitch(list, id, getCommon, seen = new Set()) {
-  const script = new RegExp('\\$gameSwitches\\s*(?:\\.value\\(|\\._data\\[)\\s*' + id + '\\s*[)\\]]');
   return list.some(c => {
     const p = c.parameters || [];
-    if (c.code === 111) return (p[0] === 0 && p[1] === id) || (p[0] === 12 && script.test(String(p[1])));
+    if (c.code === 111) return (p[0] === 0 && p[1] === id) || (p[0] === 12 && [...String(p[1]).matchAll(SCENE_SWITCH_READ)].some(m => m[1] === String(id)));
     if (c.code !== 117 || seen.has(p[0])) return false;
     seen.add(p[0]);
     const called = getCommon && getCommon(p[0]);
