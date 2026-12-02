@@ -85,15 +85,20 @@ function sceneFromStart(st) {
    body when played on its own. The first common event (its messages dropped) that shows 3+
    different files on one picture number below the scene's own pictures runs first,
    with the starting values above (the outfit the game starts with). */
+const SCENE_BASE_GAP = 10;   // picture numbers below the scene's own that a base layer may use
 function sceneBaseLayer(st, list) {
   if (typeof S === 'undefined' || !S.commonEvents) return;
   const own = list.filter(c => c.code === 231 && c.parameters).map(c => +c.parameters[0]);
   if (!own.length) return;
   const low = Math.min(...own);
   const found = S.commonEvents.find(e => {
-    if (e.list.some(c => c.code === 102)) return false;
+    // A dress event mostly draws: one with choices or a run of messages is a scene itself
+    // (a CG sequence also shows many files on one picture), and what it calls would drag
+    // the game's own screen (a mini map, the top bar) into the player.
+    if (e.list.some(c => c.code === 102) || e.list.filter(c => c.code === 101 || c.code === 105).length > 2) return false;
+    // The body sits just under the layers the scene shows: a far lower number is something else.
     const names = {};
-    for (const c of e.list) if (c.code === 231 && c.parameters && c.parameters[1] && +c.parameters[0] < low) (names[c.parameters[0]] = names[c.parameters[0]] || new Set()).add(c.parameters[1]);
+    for (const c of e.list) if (c.code === 231 && c.parameters && c.parameters[1] && +c.parameters[0] < low && +c.parameters[0] >= low - SCENE_BASE_GAP) (names[c.parameters[0]] = names[c.parameters[0]] || new Set()).add(c.parameters[1]);
     return Object.keys(names).some(k => names[k].size >= 3);
   });
   if (found) st.frames.push(sceneFrame(found.list.filter(c => c.code !== 101 && c.code !== 401 && c.code !== 105 && c.code !== 405)));
@@ -281,6 +286,9 @@ function sceneControlVariables(st, p) {
 // $game_actors[N].name or $gameParty.members()[I].name(); undefined for anything else.
 function sceneScriptName(st, src) {
   const t = String(src || '').trim().replace(/;$/, '');
+  // A string literal ('Fire Sword', "\\I[4]Fire Sword"): a text variable, shown by \V[n].
+  const lit = /^'((?:[^'\\]|\\.)*)'$|^"((?:[^"\\]|\\.)*)"$/.exec(t);
+  if (lit) return (lit[1] !== undefined ? lit[1] : lit[2]).replace(/\\(.)/g, '$1');
   let m = /^\$gameActors\.actor\(\s*(\d+)\s*\)\.name(?:\(\))?$/.exec(t) || /^\$game_actors\[\s*(\d+)\s*\]\.name$/.exec(t);
   let id = m ? +m[1] : 0;
   if (!m && (m = /^\$gameParty\.members\(\)\[\s*(\d+)\s*\]\.name\(\)$/.exec(t))) id = sceneParty(st)[+m[1]] || 0;
