@@ -651,8 +651,32 @@ function sceneJoinLines(lines) {
   return lines.reduce((out, l, i) => i === 0 ? l : out + (wrapped(lines[i - 1]) ? '' : '\n') + l, '');
 }
 
+// First lines that are a speaker written as a plain first line of a message: the same
+// short line (no sentence punctuation) opens two or more messages of the list that have
+// more lines under it. Cached per list.
+const SPEAKER_CACHE = new WeakMap();
+function sceneHeaderKey(l) {
+  return String(l).replace(/\\[Cc]\[\d+\]/g, '').trim();
+}
+function sceneSpeakers(list) {
+  let set = SPEAKER_CACHE.get(list);
+  if (set) return set;
+  const count = new Map();
+  for (let i = 0; i + 2 < list.length; i++) {
+    if (list[i].code !== 101 || list[i + 1].code !== 401 || list[i + 2].code !== 401) continue;
+    const k = sceneHeaderKey(list[i + 1].parameters[0] ?? '');
+    if (k) count.set(k, (count.get(k) || 0) + 1);
+  }
+  set = new Set();
+  for (const [k, n] of count) {
+    if (n >= 2 && k.length <= 30 && !/[.!?…。！？,，、:：;；"”」』)）~～♥♡\\]/.test(k)) set.add(k);
+  }
+  SPEAKER_CACHE.set(list, set);
+  return set;
+}
+
 // Show Text (101): [faceName, faceIndex, background, position, speakerName (MZ)].
-function sceneMessage(p, lines, st) {
+function sceneMessage(p, lines, st, speakers) {
   let raw = sceneJoinLines(lines), name = p[4] || '';
   if (typeof locText === 'function') raw = locText(raw);   // plugin text keys first: the text may name the speaker
   const tag = raw.match(/\\n[cr]?<([^>]*)>/i);
@@ -664,6 +688,17 @@ function sceneMessage(p, lines, st) {
   // below, in a message that shows a face, is the speaker too (a translation's own header).
   const colon = !name && p[0] && raw.match(/^[ \t]*([A-Za-zÀ-ɏ][A-Za-zÀ-ɏ'’. -]{0,23}?)[ \t]*[:：][ \t]*\n(?=[ \t]*\S)/);
   if (colon) { name = colon[1]; raw = raw.slice(colon[0].length); }
+  // A speaker alone on the first line: a (coloured) \N[n], a name that opens several
+  // messages of the list, or an actor's name.
+  if (!name && !head && !tag && lines.length > 1) {
+    const first = String(lines[0]), key = sceneHeaderKey(first);
+    const actor = key && typeof S !== 'undefined' && S.actors && S.actors.indexOf(key) > 0;
+    if (/^(?:\\[Cc]\[\d+\])*\\[Nn]\[\d+\](?:\\[Cc]\[\d+\])*[ \t]*$/.test(first) || (speakers && speakers.has(key)) || actor) {
+      name = first;
+      raw = sceneJoinLines(lines.slice(1));
+      if (typeof locText === 'function') raw = locText(raw);
+    }
+  }
   return {
     face: p[0] || '', faceIndex: p[1] || 0,
     background: p[2] || 0, position: p[3] == null ? 2 : p[3],
@@ -770,7 +805,7 @@ function sceneNext(st, getCommon, plain) {
         const lines = [];
         while (f.i < f.list.length && f.list[f.i].code === 401) lines.push(String(f.list[f.i++].parameters[0] ?? ''));
         if (st.ll) llApply(st.ll, lines.join('\n'), n => st.vars[n]);
-        const msg = sceneMessage(p, lines, st);
+        const msg = sceneMessage(p, lines, st, sceneSpeakers(f.list));
         let choices = null;
         if (f.i < f.list.length && f.list[f.i].code === 102) choices = choicesOf(f.list[f.i++]);
         return step(msg, choices);

@@ -22,6 +22,7 @@
 const PLAYER_PREF_KEY = 'mle-player';      // { vol, muted } of this viewer (never sent)
 const PLAYER_FACE = 144;                   // face graphics: 4×2 cells of 144px
 const PLAYER_MSG_H = 180;                  // message window: 4 lines, like the game
+const PLAYER_MIN_FONT = 16;                // smallest font a long line may shrink to (fitText)
 const PLAYER_WPM = 300;                    // reading speed: typing and auto play
 const PLAYER_HOLD = 2000;                  // auto play: time to read / look at the CG once a message is shown (ms)
 const PLAYER_IDLE = 3000;                  // full screen: the controls fade out after this long without input (ms)
@@ -473,6 +474,21 @@ const Player = {
     this.setStage(s.width, s.height);
   },
 
+  // The author broke the lines for the game's font, narrower than this page's: a line
+  // that would wrap is shown smaller (down to PLAYER_MIN_FONT) so the breaks hold and
+  // the text stays inside the window.
+  fitText(on) {
+    const t = this.el.text;
+    t.style.fontSize = '';
+    if (!on) return;
+    t.style.whiteSpace = 'pre';
+    const need = t.scrollWidth, have = t.clientWidth;
+    t.style.whiteSpace = '';
+    if (!have || need <= have) return;
+    const base = parseFloat(getComputedStyle(t).fontSize) || 26;
+    t.style.fontSize = Math.max(PLAYER_MIN_FONT, Math.floor(base * have / need * 10) / 10) + 'px';
+  },
+
   // type: the message types itself out (moving forward).
   renderMessage(msg, choices, type) {
     const el = this.el;
@@ -486,6 +502,7 @@ const Player = {
     el.msg.style.height = msg && !msg.scroll ? PLAYER_MSG_H + 'px' : '';
     el.shown.textContent = msg ? msg.text : '';
     el.rest.textContent = '';
+    this.fitText(!!(msg && !msg.scroll));
     el.namebox.hidden = !(msg && msg.name);
     el.namebox.textContent = (msg && msg.name) || '';
 
