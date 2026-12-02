@@ -230,6 +230,7 @@ async function loadFiles(files, id, guard, name) {
   const dflt = sceneDefaultNames(cevs, S.actorDb);
   for (const id of Object.keys(dflt)) { S.actors[id] = dflt[id]; if (S.actorStart[id]) S.actorStart[id].name = dflt[id]; }
   S.party        = (system && Array.isArray(system.partyMembers)) ? system.partyMembers : [];
+  S.startMapId   = (system && system.startMapId) || 0;
   S.variables    = (system && system.variables) || [];
   S.switches     = (system && system.switches)  || [];
   S.commonEvents = cevs ? parseCommonEvents(cevs) : [];

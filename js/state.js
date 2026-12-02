@@ -12,6 +12,7 @@ const S = {
   actors:           [],         // index → actor name
   actorDb:          [],         // index → actor name in Actors.json, untouched ($dataActors)
   actorStart:       [],         // index → { name, classId, equips } at the start (Actors.json)
+  startMapId:       0,          // the map the game starts on (System.json)
   party:            [],         // actor ids in the starting party (System.json)
   variables:        [],         // index → variable name
   switches:         [],         // index → switch name

@@ -209,6 +209,7 @@ function parseMapJson(json, mapId, mapInfos) {
     if (!ev) continue;
     const pages = (ev.pages || []).map((page, pi) => ({
       pageIndex: pi,
+      trigger: page.trigger,
       list: page.list || [],
     }));
     events.push({ id: ev.id, name: ev.name || `EV${ev.id}`, x: ev.x, y: ev.y, pages });

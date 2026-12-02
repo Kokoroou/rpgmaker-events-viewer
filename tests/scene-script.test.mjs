@@ -380,5 +380,32 @@ test('a speaker header padded with spaces and a sentence end followed by a space
   const steps = timeline([
     ...say(['【Name】                    ', 'First line', 'wrapped by a tool and ', 'joined', 'Done. ', 'Next']),
   ]);
-  assert.deepEqual(lines(steps), ['【Name】                    \nFirst line\nwrapped by a tool and joined\nDone. \nNext']);
+  assert.deepEqual(steps.map(s => s.msg.name), ['Name']);
+  assert.deepEqual(lines(steps), ['First line\nwrapped by a tool and joined\nDone. \nNext']);
+});
+
+test('a scene that only shows the upper stand-up layers gets the body from the game\'s dress event, with the starting values', () => {
+  const { run, timeline } = setup();
+  const at = (indent, cmd) => ({ ...cmd, indent });
+  const dress = [
+    c(111, 0, [1, 22, 0, 0, 0]), at(1, pic(1, 'dress_nude')), c(0, 1), c(411, 0),
+    c(111, 1, [1, 22, 0, 1, 0]), at(2, pic(1, 'dress_princess')), c(0, 2), c(411, 1),
+    c(111, 2, [1, 22, 0, 2, 0]), at(3, pic(1, 'dress_school')), c(0, 3), c(412, 2), c(412, 1), c(412, 0),
+  ];
+  run(`S.startMapId = 3; S.commonEvents = [{ id: 7, name: 'x', list: ${JSON.stringify(dress)} }];
+       S.maps.set(3, { mapId: 3, mapName: 'start', events: [{ id: 1, pages: [
+         { trigger: 0, list: [{ code: 122, indent: 0, parameters: [22, 22, 0, 0, 2] }] },
+         { trigger: 4, list: [{ code: 122, indent: 0, parameters: [22, 22, 0, 0, 1] }, { code: 121, indent: 0, parameters: [5, 5, 0] }] }] }] })`);
+  const steps = timeline([pic(2, 'face', 860), ...say(['Hello']), c(0, 0)]);
+  assert.deepEqual(Object.keys(steps[0].pics).sort(), ['1', '2']);
+  assert.equal(steps[0].pics[1].name, 'dress_princess');
+  // a scene that shows the layer itself is left alone
+  const own = timeline([pic(1, 'bg'), ...say(['Hi']), c(0, 0)]);
+  assert.equal(own[0].pics[1].name, 'bg');
+});
+
+test('a 【Name】 header becomes the speaker name', () => {
+  const { timeline } = setup();
+  const steps = timeline([...say(['【King】  ', 'Hello there.']), ...say(['【Queen】Hi.']), ...say(['No header.']), c(0, 0)]);
+  assert.deepEqual(steps.map(s => [s.msg.name, s.msg.text]), [['King', 'Hello there.'], ['Queen', 'Hi.'], ['', 'No header.']]);
 });
