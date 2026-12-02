@@ -374,3 +374,11 @@ test('start-up common events give placeholder actors their default name from Act
   ], run('S.actorDb')));
   assert.deepEqual(names, { 2: 'Hero' });
 });
+
+test('a speaker header padded with spaces and a sentence end followed by a space keep their line break', () => {
+  const { timeline } = setup();
+  const steps = timeline([
+    ...say(['【Name】                    ', 'First line', 'wrapped by a tool and ', 'joined', 'Done. ', 'Next']),
+  ]);
+  assert.deepEqual(lines(steps), ['【Name】                    \nFirst line\nwrapped by a tool and joined\nDone. \nNext']);
+});
