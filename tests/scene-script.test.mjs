@@ -474,3 +474,12 @@ test('branches on unknown switches that show different slots still add up as lay
   ]);
   assert.deepEqual(Object.keys(steps[0].pics).sort(), ['2', '3']);
 });
+
+test('a name alone on the first line of a message becomes the speaker name', () => {
+  const { timeline } = setup();
+  const steps = timeline([
+    ...say(['Guard', 'Halt.']), ...say(['Guard', 'Who goes there?']), ...say(['Just one line.']),
+    ...say(['\\C[23]\\N[1]\\C[0]','It is me.']), ...say(['Not repeated', 'a line.']), c(0, 0)]);
+  assert.deepEqual(steps.map(s => [s.msg.name, s.msg.text]), [
+    ['Guard', 'Halt.'], ['Guard', 'Who goes there?'], ['', 'Just one line.'], ['Harold', 'It is me.'], ['', 'Not repeated\na line.']]);
+});
