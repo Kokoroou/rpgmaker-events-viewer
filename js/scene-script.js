@@ -141,7 +141,7 @@ const LL_BASE_ID = 21000;
 function scenePicsOf(st) {
   const out = clonePics(st.pics), cfg = skitConfigOf(), ll = llConfigOf();
   if (ll && st.ll) llPictures(ll, st.ll).forEach((p, k) => { out[LL_BASE_ID + k] = p; });
-  if (cfg && st.skit) skitPictures(cfg, st.skit, file => { const a = cfg.actorId[file] && sceneActor(st, cfg.actorId[file]); return a ? a.equips : null; }).forEach((p, k) => { out[SKIT_BASE_ID + k] = p; });
+  if (cfg && st.skit) skitPictures(cfg, st.skit, file => { const id = skitOwn(cfg.actorId, file), a = id && sceneActor(st, id); return a ? a.equips : null; }).forEach((p, k) => { out[SKIT_BASE_ID + k] = p; });
   return out;
 }
 
