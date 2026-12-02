@@ -22,12 +22,15 @@ function resolveTextCodes(str) {
   if (typeof locText === 'function') str = locText(str);   // plugin text keys (loc.js)
   if (!str || typeof S === 'undefined') return str ? textTags(str) : '';
   return textTags(str)
-    .replace(/\\[Nn]\[(\d+)\]/g, (_, n) => S.actors[+n] || `\\N[${n}]`)
+    .replace(/\\[Nn]\[(\d+)\]/g, (_, n) => parserName(S.actors[+n]) || `\\N[${n}]`)
     .replace(/\\[Vv]\[(\d+)\]/g, (_, n) => {
       const name = S.variables[+n];
       return name ? `${name}(${n})` : `\\V[${n}]`;
     });
 }
+
+// A name in a translated game (translated.js).
+function parserName(name) { return name && typeof translatedName === 'function' ? translatedName(name) : name; }
 
 // MPP_ChoiceEX writes a choice's rule inside its text: "if(cond)" hides it when false,
 // "en(cond)" greys it out; cond reads switches as s[n] and variables as v[n].
@@ -93,7 +96,7 @@ function parseEventPage(list, prefix) {
 
         case CMD.SHOW_TEXT_CFG: {
           const id = nid();
-          const speaker = (cmd.parameters && cmd.parameters[4]) || '';
+          const speaker = parserName((cmd.parameters && cmd.parameters[4]) || '');
           const faceFile = (cmd.parameters && cmd.parameters[0]) || '';
           const listStart = i;
           const lines = [];
