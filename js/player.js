@@ -194,12 +194,14 @@ const Player = {
     this.el.stage.style.width = this.W + 'px';
     this.el.stage.style.height = this.H + 'px';
     this.fit();
+    this.placePopup();
   },
 
   // A smaller message window (messageScale), its name box and choices with it. The text
-  // gets a different width, so it is fitted again.
+  // gets a different width, so it is fitted again. A balloon keeps the game's own font.
   setMessageScale(k) {
-    this.el.msg.style.zoom = k === 1 ? '' : k;
+    this.msgScale = k;
+    this.el.msg.style.zoom = k === 1 || this.popup ? '' : k;
     if (!this.el.msg.hidden && this.fitArgs) this.fitText(...this.fitArgs);
   },
 
@@ -565,6 +567,30 @@ const Player = {
     }
   },
 
+  // A balloon message (popup.js): its font and padding, or none of them.
+  stylePopup() {
+    const msg = this.el.msg, p = this.popup, s = msg.style;
+    msg.classList.toggle('pl-popup', !!p);
+    msg.classList.remove('pl-below');
+    s.zoom = p || !this.msgScale || this.msgScale === 1 ? '' : this.msgScale;
+    s.fontSize = p ? p.font + 'px' : '';
+    s.lineHeight = p ? p.line + 'px' : '';
+    s.padding = p ? p.padding + 'px' : '';
+    s.left = s.top = '';
+  },
+
+  // The balloon is as big as its lines (the typewriter keeps the rest's place), so its
+  // place is known once they are in.
+  placePopup() {
+    const msg = this.el.msg, p = this.popup;
+    if (!p || msg.hidden) return;
+    const name = this.el.namebox;
+    const at = popupPlace(p, msg.offsetWidth, msg.offsetHeight, this.W, this.H, name.hidden ? 0 : name.offsetHeight + 6);
+    msg.style.left = at.left + 'px';
+    msg.style.top = at.top + 'px';
+    msg.classList.toggle('pl-below', at.below);
+  },
+
   // type: the message types itself out (moving forward).
   renderMessage(msg, choices, type) {
     const el = this.el;
@@ -575,10 +601,13 @@ const Player = {
     el.msg.className = msg
       ? `pl-pos-${msg.position} pl-bg-${msg.background}${msg.scroll ? ' pl-scroll' : ''}`
       : 'pl-pos-2 pl-bg-2 pl-only-choices';
-    el.msg.style.height = msg && !msg.scroll ? PLAYER_MSG_H + 'px' : '';
+    const popup = msg && !msg.scroll && msg.popup || null;
+    el.msg.style.height = msg && !msg.scroll && !popup ? PLAYER_MSG_H + 'px' : '';
+    this.popup = popup;
+    this.stylePopup();
     el.shown.textContent = msg ? msg.text : '';
     el.rest.textContent = '';
-    this.fitArgs = [!!(msg && !msg.scroll), !!(msg && msg.flow)];
+    this.fitArgs = [!!(msg && !msg.scroll && !popup), !!(msg && msg.flow)];
     this.fitText(...this.fitArgs);
     el.namebox.hidden = !(msg && msg.name);
     el.namebox.textContent = (msg && msg.name) || '';
@@ -622,6 +651,7 @@ const Player = {
     }
     if (type && msg && !msg.scroll && msg.text.trim()) this.startTyping(msg.text, !!choices);
     else el.choices.hidden = !choices;
+    this.placePopup();
   },
 
   /* ── Typewriter: the message appears at reading speed (PLAYER_WPM) ── */
