@@ -447,3 +447,30 @@ test('a "Name:" first line in a message with a face becomes the speaker name', (
     ['Ann', 'Hello there.'], ['Ann', 'Two lines,\nhere.'],
     ['', 'Note:\nNo face, so it stays text.'], ['', 'Ready now: go\nSecond.']]);
 });
+
+test('alternatives on unknown switches that show the same picture slot do not pile up', () => {
+  const { timeline } = setup();
+  const alt = (sw, base, extra) => [
+    c(111, 0, [0, sw, 0]),
+    { ...pic(4, base), indent: 1 },
+    ...(extra ? [{ ...extra, indent: 1 }] : []),
+    c(0, 1), c(412, 0),
+  ];
+  const steps = timeline([
+    ...alt(61, 'base_a', pic(5, 'skill_a')), ...alt(62, 'base_b', pic(6, 'skill_b')), ...alt(63, 'base_c'),
+    ...say(['Fight']), c(0, 0),
+  ]);
+  const last = steps[steps.length - 1];
+  assert.deepEqual(Object.keys(last.pics), ['4']);
+  assert.equal(last.pics[4].name, 'base_c');
+});
+
+test('branches on unknown switches that show different slots still add up as layers', () => {
+  const { timeline } = setup();
+  const steps = timeline([
+    c(111, 0, [0, 71, 0]), { ...pic(2, 'outfit'), indent: 1 }, c(0, 1), c(412, 0),
+    c(111, 0, [0, 72, 0]), { ...pic(3, 'face'), indent: 1 }, c(0, 1), c(412, 0),
+    ...say(['Hi']), c(0, 0),
+  ]);
+  assert.deepEqual(Object.keys(steps[0].pics).sort(), ['2', '3']);
+});
