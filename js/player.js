@@ -3,7 +3,7 @@
    at the game's screen size (scaled to fit), the controls run along the bottom.
    Each step of the timeline (scene-script.js) is one message with the pictures and
    music of that moment. Keys follow YouTube: k / Space: play-pause (auto play),
-   → / l / Enter / a click: next line, ← / j: back, Shift+N / Shift+P: next / previous scene,
+   → / l / a click: next line, ← / j: back, Shift+N / Shift+P: next / previous scene,
    f: full screen, m: mute, ↑ / ↓: volume, c: hide the dialogue (captions), Esc: close.
    Full screen (and a phone held sideways) lays the controls over the scene and hides them
    after PLAYER_IDLE without input, like a video player; the button also turns a phone to
@@ -709,7 +709,7 @@ const Player = {
 
   // Keys of a video player (YouTube): k / Space play-pause, → ← (l j) one line, Shift+N /
   // Shift+P a scene, f full screen, m mute, ↑ ↓ volume, c the dialogue (captions).
-  // A / H, the player's first keys, still work.
+  // H, the player's first key for the dialogue, still works.
   onKey(e) {
     if (!this.el || this.el.root.hidden) return;
     if (e.target === this.el.volume || e.target === this.el.seek) { if (e.key !== 'Escape') return; }
@@ -721,14 +721,11 @@ const Player = {
     else if (k === 'Escape') { if (this.pseudoFull) this.exitFull(); else this.close(); }
     else if (e.shiftKey && (k === 'ArrowRight' || low === 'n')) this.toScene(1);
     else if (e.shiftKey && (k === 'ArrowLeft' || low === 'p')) this.toScene(-1);
-    else if (k === ' ' || low === 'k' || low === 'a') {
+    else if (k === ' ' || low === 'k') {
       if (k === ' ' && onButton) return;   // the button's own action
       this.setAuto(!this.auto);
     }
-    else if (k === 'ArrowRight' || low === 'l' || k === 'Enter' || k === 'PageDown') {
-      if (k === 'Enter' && onButton) return;
-      this.next();
-    }
+    else if (k === 'ArrowRight' || low === 'l' || k === 'PageDown') this.next();
     else if (k === 'ArrowLeft' || low === 'j' || k === 'PageUp') this.back();
     else if (k === 'ArrowUp' || k === 'ArrowDown') this.nudgeVolume(k === 'ArrowUp' ? 0.05 : -0.05);
     else if (k === 'Home') this.go(0);
@@ -737,7 +734,7 @@ const Player = {
     else if (low === 'm') this.setMuted(!this.muted);
     else if (low === 'c' || low === 'h') this.setHideMsg(!this.hideMsg);
     else if (/^[1-9]$/.test(k) && this.steps[this.i] && this.steps[this.i].choices) this.choose(+k - 1);
-    else if (k === 'Tab') used = false;
+    else if (k === 'Tab' || k === 'Enter') used = false;   // Enter presses the focused button (a choice)
     if (used) { e.preventDefault(); e.stopPropagation(); }
   },
 
