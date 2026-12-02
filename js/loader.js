@@ -255,8 +255,15 @@ async function loadFiles(files, id, guard, name) {
     S.loc = null;
     // TRP_Skit stand-up portraits: the plugin settings, read once (skit.js).
     S.skit = null;
+    S.ll = null;
     Media.text('js/plugins.js').then(t => {
-      if (id !== current || !t || t.indexOf('TRP_Skit') < 0) return;
+      if (id !== current || !t) return;
+      // LL_StandingPictureMV: pictures named by control codes in the messages.
+      if (t.indexOf('LL_StandingPictureMV') >= 0) {
+        S.ll = llConfig(t);
+        if (S.ll && typeof renderSidebar === 'function') renderSidebar();   // more scenes now
+      }
+      if (t.indexOf('TRP_Skit') < 0) return;
       const cfg = skitConfig(t);
       if (!cfg) return;
       S.skit = cfg;
