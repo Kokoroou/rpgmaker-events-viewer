@@ -53,6 +53,9 @@ function sceneState(list, ctx) {
     skit: skitConfigOf() ? skitState() : null,  // stand-up portraits (skit.js)
     ll: llConfigOf() ? llState() : null,        // LL_StandingPictureMV pictures (skit.js)
     popup: typeof popupConfigOf === 'function' && popupConfigOf() ? popupSeed(popupState(popupConfigOf()), list) : null,   // balloon messages (popup.js)
+    tachieName: null, standee: false,           // Saba_Tachie: the speaker's name; it showed a stand picture
+    rows: 0, mwl: 0,                            // message window lines set by a command (sceneRows)
+    pages: null,                                // pages of a long message still to show (scenePages)
     base: null,                                 // the base layer's list (sceneBaseLayer)
     dispatched: false,                          // a dispatcher chose this scene (sceneFromCallers)
   };
@@ -617,6 +620,7 @@ function cloneSceneState(st) {
     frames: st.frames.map(f => ({ list: f.list, i: f.i, branch: Object.assign({}, f.branch), jumps: Object.assign({}, f.jumps),
       quiet: f.quiet, picks: f.picks, off: f.off, chain: cloneChains(f.chain) })),
     base: st.base, offSw: st.offSw, dispatched: st.dispatched, read: st.read,
+    tachieName: st.tachieName, standee: st.standee, rows: st.rows, mwl: st.mwl, pages: st.pages && st.pages.slice(),
     pics: clonePics(st.pics), bgm: st.bgm, bgs: st.bgs, savedBgm: st.savedBgm, fade: st.fade, ran: st.ran, look: st.look,
     sw: Object.assign({}, st.sw), vars: Object.assign({}, st.vars), ne: Object.assign({}, st.ne), guess: Object.assign({}, st.guess),
     actors: cloneActors(st.actors), party: st.party && st.party.slice(),
@@ -1362,7 +1366,9 @@ function sceneMessage(p, lines, st, speakers) {
   if (galv) lines = [galv.line, ...lines.slice(1)];
   const popup = galv ? galv.popup : st.popup ? popupOf(st.popup, popupConfigOf()) : null;
   const join = popup ? l => l.join('\n') : sceneJoinLines;
-  let raw = join(lines), name = p[4] || '';
+  // Saba_Tachie names the speaker of its chat window (a "window" background, at the bottom).
+  const tachie = !p[2] && (p[3] == null || p[3] === 2) && st.tachieName || '';
+  let raw = join(lines), name = p[4] || tachie;
   if (typeof locText === 'function') raw = locText(raw);   // plugin text keys first: the text may name the speaker
   raw = sceneBare(raw).replace(/^(?:[ \t]*\n)+/, '');      // blank first lines say nothing about the speaker
   const tag = raw.match(/\\n[cr]?<([^>]*)>/i);
@@ -1406,6 +1412,52 @@ function sceneMessage(p, lines, st, speakers) {
       ? translatedJoin(lines, !!sceneLabel(lines[0] ?? '')).joined
       : lines.some((l, i) => i < lines.length - 1 && sceneWrapped(l, i)))),
   };
+}
+
+/* ── Long messages ──
+   A text with more lines than the window (plugin text keys, "\n" line breaks, a row
+   plugin) is not shrunk into it: the game waits for a click when the window is full and
+   goes on in an empty one (Window_Message.needsNewPage), and so does the player. A page
+   never starts or ends with blank lines. */
+const SCENE_ROWS = 4;
+
+function sceneRows(st) { return st.mwl || st.rows || (typeof S !== 'undefined' && S.msgRows) || SCENE_ROWS; }
+
+// MessageRows n (YEP_MessageCore), MWL_CHANGE_LINES n / MWL_RESET_LINES
+// (FTKR_MessageWindowLines); true when the command was one of these.
+function sceneRowsCommand(st, text) {
+  const a = String(text || '').trim().split(/\s+/), n = Math.max(0, Math.floor(+a[1]) || 0);
+  if (a[0] === 'MessageRows') st.rows = n;
+  else if (/^MWL_(CHANGE_LINES|行数変更)$/i.test(a[0])) st.mwl = n;
+  else if (/^MWL_(RESET_LINES|行数リセット)$/i.test(a[0])) st.mwl = 0;
+  else return false;
+  return true;
+}
+
+function scenePages(text, rows) {
+  const lines = String(text).split('\n');
+  if (lines.length <= rows) return [text];
+  const blank = l => !l.trim(), pages = [];
+  for (let i = 0; i < lines.length;) {
+    if (blank(lines[i])) { i++; continue; }
+    const page = lines.slice(i, i + rows);
+    while (blank(page[page.length - 1])) page.pop();
+    pages.push(page.join('\n'));
+    i += rows;
+  }
+  return pages.length ? pages : [''];
+}
+
+// Saba_Tachie (tachieCommand, scenes.js): the speaker's name is followed; its stand
+// pictures are not drawn (the step says so). True when the command was one of its own.
+function sceneTachieCommand(st, text) {
+  if (typeof S === 'undefined' || !S.tachie) return false;
+  const t = tachieCommand(text);
+  if (!t) return false;
+  if (t.sub === 'showName') st.tachieName = t.rest || null;
+  else if (t.sub === 'hideName') st.tachieName = null;
+  else if (TACHIE_PORTRAIT.test(t.sub)) st.standee = true;
+  return true;
 }
 
 // A speaker or actor name in a translated game (translated.js).
@@ -1517,12 +1569,12 @@ function sceneNext(st, getCommon, plain) {
   // A notification that slides in from beyond the right edge (the Show Picture is out
   // there, the Move Picture brings it in) is shown for one message: the game hides it
   // on its own, and nothing in the data says when.
-  const step = (msg, choices) => {
-    if (msg || choices) { sceneDropPopups(st); st.read = true; }
+  const step = (msg, choices, page) => {   // page: a later page of the same message
+    if ((msg || choices) && !page) { sceneDropPopups(st); st.read = true; }
     const out = plain ? { msg, choices, pics: st.pics } : {
       msg, choices, sounds, anim: anim.length ? anim : null,
       pics: scenePicsOf(st), bgm: st.bgm, bgs: st.bgs, fade: st.fade,
-      state: cloneSceneState(st), live2d: !!st.live2d,
+      state: cloneSceneState(st), live2d: !!st.live2d, standee: !!st.standee,
     };
     if (msg || choices) for (const id in st.pics) if (st.pics[id].popup) st.pics[id].shown = true;
     return out;
@@ -1537,6 +1589,12 @@ function sceneNext(st, getCommon, plain) {
     top.branch[cmd.indent || 0] = chosen;
     return { items, hints: parts.map(c => c.hints), chosen, indent: cmd.indent || 0, frame: st.frames.length - 1 };
   };
+
+  // The next page of a long message: nothing runs in between.
+  if (st.pages && st.pages.length) {
+    const page = st.pages.shift();
+    return step(page.msg, page.choices, true);
+  }
 
   while (st.frames.length) {
     const f = st.frames[st.frames.length - 1];
@@ -1559,7 +1617,13 @@ function sceneNext(st, getCommon, plain) {
         const msg = plain || sceneMessage(p, lines, st, sceneSpeakers(f.list));
         let choices = null;
         if (f.i < f.list.length && f.list[f.i].code === 102) choices = choicesOf(f.list[f.i++]);
-        return step(msg, choices);
+        if (plain || msg.popup) return step(msg, choices);
+        // Longer than the game's window: one step per page, the choices with the last.
+        const pages = scenePages(msg.text, sceneRows(st)).map(text => ({ msg: Object.assign({}, msg, { text }), choices: null }));
+        pages[pages.length - 1].choices = choices;
+        const first = pages.shift();
+        st.pages = pages;
+        return step(first.msg, first.choices);
       }
       case 105: {   // Scrolling text
         const lines = [];
@@ -1676,6 +1740,7 @@ function sceneNext(st, getCommon, plain) {
         break;
       }
       case 356:
+        if (sceneRowsCommand(st, p[0]) || sceneTachieCommand(st, p[0])) break;
         if (st.popup && popupCommand(st.popup, p[0], id => st.vars[id])) break;
         if (sceneSpineCommand(st, p[0])) changed = picsMoved = true;
         else if (st.ll && /^LL_StandingPictureMV\s+processChar\s/i.test(String(p[0]).trim())) {

@@ -103,7 +103,8 @@ function showEventPicker(mapId) {
     if (scene >= 0) {
       const badge = el('div', 'ev-card-scene');
       badge.appendChild(icon('play', 11));
-      badge.appendChild(document.createTextNode(`Scene · ${sceneStats(ev.pages[scene].list).pictures} pictures`));
+      const stats = sceneStats(ev.pages[scene].list);
+      badge.appendChild(document.createTextNode(`Scene · ${stats.pictures ? stats.pictures + ' pictures' : stats.messages + ' messages'}`));
       card.appendChild(badge);
     }
     card.addEventListener('click', () => selectEvent(mapId, ev.id, Math.max(0, scene)));
