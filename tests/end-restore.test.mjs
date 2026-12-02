@@ -62,3 +62,9 @@ test('picking a choice keeps the rule', () => {
   const first = run('sceneTimeline')(list, get);
   assert.deepEqual(names(plain(run('sceneChoose')(first, 0, 1, get)).at(-1)), ['bar']);
 });
+
+test('a script condition reads exactly the switch numbers it names', () => {
+  const list = [c(111, 0, [12, '$gameSwitches.value(18) && $gameSwitches._data[ 9 ]']), c(412, 0)];
+  const checks = id => run('sceneChecksSwitch')(list, id, () => null);
+  assert.deepEqual([18, 9, 1, 8].map(checks), [true, true, false, false]);
+});
