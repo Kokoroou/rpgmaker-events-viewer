@@ -207,11 +207,12 @@ function parseMapJson(json, mapId, mapInfos) {
   const events = [];
   for (const ev of (json.events || [])) {
     if (!ev) continue;
-    const pages = (ev.pages || []).map((page, pi) => ({
-      pageIndex: pi,
-      trigger: page.trigger,
-      list: page.list || [],
-    }));
+    const pages = (ev.pages || []).map((page, pi) => {
+      const out = { pageIndex: pi, trigger: page.trigger, list: page.list || [] };
+      const c = page.conditions;
+      if (c && c.switch1Valid) out.switchId = c.switch1Id;   // its first condition switch
+      return out;
+    });
     events.push({ id: ev.id, name: ev.name || `EV${ev.id}`, x: ev.x, y: ev.y, pages });
   }
   return { mapId, mapName, events };
