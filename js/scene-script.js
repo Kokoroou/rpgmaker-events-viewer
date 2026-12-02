@@ -373,10 +373,54 @@ function sceneSetVar(st, id, op, src) {
   else delete st.vars[id];
 }
 
+/* ── Actor names set by a script ──
+   $gameActors.actor(N).setName(x): x is a string, $dataActors[M].name (Actors.json) or a
+   variable (var v = …) assigned earlier in the same script. A game's start-up common
+   event often gives the placeholder actors of Actors.json their real default name this
+   way. Returns [{ id, name, data }] (data: the name came from Actors.json). */
+function sceneSetNames(src, db) {
+  const vars = {}, out = [];
+  const value = e => {
+    let m = /^"((?:[^"\\]|\\.)*)"$/.exec(e) || /^'((?:[^'\\]|\\.)*)'$/.exec(e);
+    if (m) return { name: m[1].replace(/\\(.)/g, '$1'), data: false };
+    if ((m = /^\$dataActors\[\s*(\d+)\s*\]\.name$/.exec(e))) return db && typeof db[+m[1]] === 'string' ? { name: db[+m[1]], data: true } : null;
+    return /^\w+$/.test(e) && vars[e] ? vars[e] : null;
+  };
+  for (const raw of String(src).split(/[;\n]/)) {
+    const s = raw.trim();
+    let m;
+    if ((m = /^(?:var|let|const)\s+(\w+)\s*=\s*(.+)$/.exec(s))) {
+      const v = value(m[2].trim());
+      if (v) vars[m[1]] = v; else delete vars[m[1]];
+    } else if ((m = /^\$gameActors\.actor\(\s*(\d+)\s*\)\.setName\((.+)\)$/.exec(s))) {
+      const v = value(m[2].trim());
+      if (v) out.push({ id: +m[1], name: v.name, data: v.data });
+    }
+  }
+  return out;
+}
+
+// The names the common events give from Actors.json (not literals, which are scene
+// text): { actorId: name }, the first common event to set an actor wins.
+function sceneDefaultNames(cevs, db) {
+  const names = {};
+  for (const e of cevs || []) {
+    const list = (e && e.list) || [];
+    for (let i = 0; i < list.length; i++) {
+      if (list[i].code !== 355) continue;
+      const lines = [String(list[i].parameters[0] ?? '')];
+      while (i + 1 < list.length && list[i + 1].code === 655) lines.push(String(list[++i].parameters[0] ?? ''));
+      for (const n of sceneSetNames(lines.join('\n'), db)) if (n.data && !(n.id in names)) names[n.id] = n.name;
+    }
+  }
+  return names;
+}
+
 // Runs the statements of a Script command (355 + 655 lines) that we can follow.
 // Returns true when the pictures changed.
 function sceneScript(st, src) {
   let changed = false;
+  for (const n of sceneSetNames(src, S.actorDb)) { const a = sceneActorEdit(st, n.id); if (a) a.name = n.name; }
   const erase = id => { if (st.pics[id]) { delete st.pics[id]; changed = true; } };
   src = src.replace(/for\s*\(\s*(?:var|let)\s+(\w+)\s*=\s*(\d+)\s*;\s*\1\s*(<=?)\s*(\d+)\s*;\s*(?:\1\s*\+\+|\+\+\s*\1|\1\s*\+=\s*1)\s*\)\s*\{?\s*\$gameScreen\.erasePicture\(\s*\1\s*\)\s*;?\s*\}?/g,
     (_, v, a, op, b) => {

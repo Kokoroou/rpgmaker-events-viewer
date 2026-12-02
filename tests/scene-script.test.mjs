@@ -351,3 +351,26 @@ test('choices come without their rules, which come as hints', () => {
   assert.deepEqual(step.choices.items, ['A', 'B']);
   assert.deepEqual(step.choices.hints, [[], ['enabled if switch #1 is ON']]);
 });
+
+test('setName in a script changes the name the dialogue shows', () => {
+  const { run, timeline } = setup();
+  run(`S.actors = ['', 'Harold', 'Generic Name']; S.actorDb = S.actors.slice(); S.actorStart = [null, { name: 'Harold', classId: 1, equips: [] }, { name: 'Generic Name', classId: 1, equips: [] }]`);
+  const steps = timeline([
+    c(355, 0, ['var n = $dataActors[1].name']), c(655, 0, ['$gameActors.actor(2).setName("Guard")']),
+    ...say(['\\N[2] sees \\N[1].']),
+    c(355, 0, ['$gameActors.actor(2).setName($dataActors[1].name);']),
+    ...say(['\\N[2] again.']),
+  ]);
+  assert.deepEqual(lines(steps), ['Guard sees Harold.', 'Harold again.']);
+});
+
+test('start-up common events give placeholder actors their default name from Actors.json', () => {
+  const { run } = setup();
+  run(`S.actorDb = ['', 'Hero', 'For Name Change', 'Mage']`);
+  const names = plain(run('sceneDefaultNames')([
+    null,
+    { id: 2, list: [c(355, 0, ['var a = $dataActors[1].name']), c(655, 0, ['$gameActors.actor(2).setName(a)']), c(655, 0, ['$gameActors.actor(9).setName("Guard")'])] },
+    { id: 3, list: [c(355, 0, ['$gameActors.actor(2).setName($dataActors[3].name)'])] },
+  ], run('S.actorDb')));
+  assert.deepEqual(names, { 2: 'Hero' });
+});
