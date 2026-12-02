@@ -26,6 +26,7 @@ const PLAYER_TEXT_H = 144;                 // its text: 4 lines of 36px
 const PLAYER_MIN_FONT = 16;                // smallest font a long message may shrink to (fitText)
 const PLAYER_WPM = 300;                    // reading speed: typing and auto play
 const PLAYER_HOLD = 2000;                  // auto play: time to read / look at the CG once a message is shown (ms)
+const PLAYER_TOP_MARGIN = 260;              // room beside the stage that takes the title (topBar)
 const PLAYER_IDLE = 3000;                  // full screen: the controls fade out after this long without input (ms)
 // A phone held sideways: the scene takes the whole screen, controls over it.
 const PLAYER_SIDEWAYS = window.matchMedia ? matchMedia('(orientation: landscape) and (max-height: 500px)') : null;
@@ -141,10 +142,12 @@ const Player = {
       this.screen = null;
       const start = Media.grown || SCREEN_MV;
       this.setStage(start.width, start.height);
+      this.setMessageScale(1);
       if (Media.screen) Media.screen.then(s => {
         if (this.el.root.hidden) return;
         this.screen = s.guess && Media.grown ? Media.grown : s;
         this.setStage(this.screen.width, this.screen.height);
+        this.setMessageScale(messageScale(this.screen));
         for (const img of this.imgs.values()) this.grow(img);
       });
     }
@@ -193,17 +196,37 @@ const Player = {
     this.fit();
   },
 
+  // A smaller message window (messageScale), its name box and choices with it. The text
+  // gets a different width, so it is fitted again.
+  setMessageScale(k) {
+    this.el.msg.style.zoom = k === 1 ? '' : k;
+    if (!this.el.msg.hidden && this.fitArgs) this.fitText(...this.fitArgs);
+  },
+
   // Scale the stage (game pixels) to the space between the top bar and the controls, or to
   // the whole screen when the controls lie over it (full screen, phone sideways).
   fit() {
     if (!this.el || this.el.root.hidden) return;
-    const box = this.el.main.getBoundingClientRect();
     const ov = this.overlay();
+    this.topBar(ov);
+    const box = this.el.main.getBoundingClientRect();
     const side = ov ? 0 : box.width > 700 ? 128 : 16;
     const s = Math.max(0.1, Math.min((box.width - side) / this.W, (box.height - (ov ? 0 : 16)) / this.H));
     this.el.frame.style.width = Math.floor(this.W * s) + 'px';
     this.el.frame.style.height = Math.floor(this.H * s) + 'px';
     this.el.stage.style.transform = `scale(${s})`;
+  },
+
+  // A wide window leaves room beside the stage: the title and close button move there
+  // (.pl-tall) and the stage gets the top bar's height too.
+  topBar(ov) {
+    const root = this.el.root, top = root.querySelector('.pl-top');
+    const box = this.el.main.getBoundingClientRect();
+    const h = box.height + (ov || root.classList.contains('pl-tall') ? 0 : top.offsetHeight);
+    const margin = (box.width - this.W * Math.min((box.width - 128) / this.W, (h - 16) / this.H)) / 2;
+    const tall = !ov && margin >= PLAYER_TOP_MARGIN;
+    root.classList.toggle('pl-tall', tall);
+    if (tall) root.style.setProperty('--pl-margin', Math.floor(margin) + 'px');
   },
 
   note() {
@@ -518,7 +541,8 @@ const Player = {
     el.msg.style.height = msg && !msg.scroll ? PLAYER_MSG_H + 'px' : '';
     el.shown.textContent = msg ? msg.text : '';
     el.rest.textContent = '';
-    this.fitText(!!(msg && !msg.scroll), !!(msg && msg.flow));
+    this.fitArgs = [!!(msg && !msg.scroll), !!(msg && msg.flow)];
+    this.fitText(...this.fitArgs);
     el.namebox.hidden = !(msg && msg.name);
     el.namebox.textContent = (msg && msg.name) || '';
 

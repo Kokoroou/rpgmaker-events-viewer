@@ -256,6 +256,7 @@ async function loadFiles(files, id, guard, name) {
     // TRP_Skit stand-up portraits: the plugin settings, read once (skit.js).
     S.skit = null;
     S.ll = null;
+    S.newlineCode = false;   // "\n" in a text is a line break (UsableCarriageReturn)
     S.menuCommons = null;   // common events a menu plugin runs in a menu screen (scenes.js)
     Media.text('js/plugins.js').then(t => {
       if (id !== current || !t) return;
@@ -263,6 +264,10 @@ async function loadFiles(files, id, guard, name) {
       if (t.indexOf('LL_StandingPictureMV') >= 0) {
         S.ll = llConfig(t);
         if (S.ll && typeof renderSidebar === 'function') renderSidebar();   // more scenes now
+      }
+      if (/"name":\s*"UsableCarriageReturn",\s*"status":\s*true/.test(t)) {
+        S.newlineCode = true;
+        if (typeof redrawPage === 'function') redrawPage();
       }
       if (t.indexOf('MenuCommonEvent') >= 0) S.menuCommons = menuCommonIds(t);
       if (t.indexOf('TRP_Skit') < 0) return;

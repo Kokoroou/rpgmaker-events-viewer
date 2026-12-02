@@ -998,6 +998,16 @@ function sceneStrongLabel(label) {
   return /^[ \t]*\\[Cc]\[0*[1-9]\d*\]/.test(label) || /\\[Nn]\[\d+\]/.test(key) || sceneIsActor(key);
 }
 
+// The lines of the message whose 401s start at list[at], with the line breaks written as
+// codes (newlineCodes) split like the others. next: the first command after them.
+function sceneLines(list, at) {
+  const lines = [];
+  let next = at;
+  for (; next < list.length && list[next].code === 401; next++)
+    lines.push(...newlineCodes(String(list[next].parameters[0] ?? '')).split('\n'));
+  return { lines, next };
+}
+
 // How the game writes its speakers, read from all its common events: the labels that open
 // two or more messages there, and whether that is its habit (SCENE_LABEL_HABIT messages
 // with a repeated or strong label). Cached per game.
@@ -1011,8 +1021,9 @@ function sceneGameLabels() {
   for (const ev of commons) {
     const list = (ev && ev.list) || [];
     for (let i = 0; i + 2 < list.length; i++) {
-      if (list[i].code !== 101 || list[i + 1].code !== 401 || list[i + 2].code !== 401) continue;
-      const label = sceneLabel(list[i + 1].parameters[0] ?? '');
+      if (list[i].code !== 101) continue;
+      const { lines } = sceneLines(list, i + 1);
+      const label = lines.length > 1 ? sceneLabel(lines[0]) : '';
       if (!label) continue;
       const k = sceneHeaderKey(label), e = count.get(k) || { n: 0, strong: sceneStrongLabel(label) };
       e.n++;
@@ -1052,8 +1063,10 @@ function sceneSpeakers(list) {
   if (set) return set;
   const count = new Map();
   for (let i = 0; i + 2 < list.length; i++) {
-    if (list[i].code !== 101 || list[i + 1].code !== 401 || list[i + 2].code !== 401) continue;
-    const line = String(list[i + 1].parameters[0] ?? ''), label = sceneLabel(line);
+    if (list[i].code !== 101) continue;
+    const { lines } = sceneLines(list, i + 1);
+    if (lines.length < 2) continue;
+    const line = lines[0], label = sceneLabel(line);
     const k = label ? sceneHeaderKey(label) + ':' : sceneHeaderKey(line);
     if (k) count.set(k, (count.get(k) || 0) + 1);
   }
@@ -1241,8 +1254,8 @@ function sceneNext(st, getCommon, plain) {
     f.i++;
     switch (cmd.code) {
       case 101: {
-        const lines = [];
-        while (f.i < f.list.length && f.list[f.i].code === 401) lines.push(String(f.list[f.i++].parameters[0] ?? ''));
+        const { lines, next } = sceneLines(f.list, f.i);
+        f.i = next;
         if (f.quiet) break;
         if (st.ll) llApply(st.ll, lines.join('\n'), n => st.vars[n]);
         // Looking ahead only counts the message: its text is not worked out.
