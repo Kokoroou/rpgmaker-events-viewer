@@ -295,11 +295,27 @@ function sceneChoiceRange(id) {
    A layered stand-up (body, outfit, face, hat …) is drawn by a common event that the
    map events call before the scene; a scene that only shows the upper layers has no
    body when played on its own. The first common event that shows 3+ different files on
-   one picture number below the scene's own pictures runs first, with the starting values
-   above (the outfit the game starts with). It only draws: its frames are QUIET, and so are
+   one picture number below the scene's own pictures (not as the timed frames of an
+   animation, sceneIsFlipbook) runs first, with the starting values above (the outfit the
+   game starts with). It only draws: its frames are QUIET, and so are
    those of the events it calls (no messages or choices). The events that draw a menu screen
    are never one (sceneScreenCommons). */
 const SCENE_BASE_GAP = 10;   // picture numbers below the scene's own that a base layer may use
+const SCENE_BASE_FRAMES = 3;  // timed picture changes on one number that make it an animation
+
+// Does the list play picture num as frames: another file, a Wait, another file …? That is
+// an animation of its own, not the layers of a stand-up (those are drawn at once).
+function sceneIsFlipbook(list, num) {
+  let last = null, waited = false, frames = 0;
+  for (const c of list) {
+    if (c.code === 230) waited = true;
+    if (c.code !== 231 || !c.parameters || +c.parameters[0] !== num) continue;
+    if (waited && last !== null && c.parameters[1] !== last) frames++;
+    last = c.parameters[1];
+    waited = false;
+  }
+  return frames >= SCENE_BASE_FRAMES;
+}
 function sceneBaseLayer(st, list) {
   if (typeof S === 'undefined' || !S.commonEvents) return;
   const own = list.filter(c => c.code === 231 && c.parameters).map(c => +c.parameters[0]);
@@ -315,7 +331,7 @@ function sceneBaseLayer(st, list) {
     // The body sits just under the layers the scene shows: a far lower number is something else.
     const names = {};
     for (const c of e.list) if (c.code === 231 && c.parameters && c.parameters[1] && +c.parameters[0] < low && +c.parameters[0] >= low - SCENE_BASE_GAP) (names[c.parameters[0]] = names[c.parameters[0]] || new Set()).add(c.parameters[1]);
-    return Object.keys(names).some(k => names[k].size >= 3);
+    return Object.keys(names).some(k => names[k].size >= 3 && !sceneIsFlipbook(e.list, +k));
   });
   if (!found) return;
   st.base = found.list;
@@ -1229,12 +1245,19 @@ function sceneGameLabels() {
   if (!commons) return null;
   let out = LABEL_CACHE.get(commons);
   if (out) return out;
-  const count = new Map();
+  const count = new Map(), inline = new Map();
+  let actorInline = 0;
   for (const ev of commons) {
     const list = (ev && ev.list) || [];
-    for (let i = 0; i + 2 < list.length; i++) {
+    for (let i = 0; i + 1 < list.length; i++) {
       if (list[i].code !== 101) continue;
       const { lines } = sceneLines(list, i + 1);
+      const said = sceneInline(lines.find(l => sceneBare(l).trim()) || '');
+      if (said) {
+        const k = sceneHeaderKey(said.label);
+        inline.set(k, (inline.get(k) || 0) + 1);
+        if (sceneActorLabel(k)) actorInline++;
+      }
       const label = lines.length > 1 ? sceneLabel(lines[0]) : '';
       if (!label) continue;
       const k = sceneHeaderKey(label), e = count.get(k) || { n: 0, strong: sceneStrongLabel(label) };
@@ -1242,7 +1265,7 @@ function sceneGameLabels() {
       count.set(k, e);
     }
   }
-  out = { repeated: new Set(), habit: false };
+  out = { repeated: new Set(), habit: false, inline, inlineHabit: actorInline >= SCENE_LABEL_HABIT };
   let uses = 0;
   for (const [k, e] of count) {
     if (e.n >= 2) out.repeated.add(k);
@@ -1251,6 +1274,43 @@ function sceneGameLabels() {
   out.habit = uses >= SCENE_LABEL_HABIT;
   LABEL_CACHE.set(commons, out);
   return out;
+}
+
+// A message line without a plugin's speech bubble tag.
+function sceneBare(line) { return String(line).replace(SCENE_BUBBLE_TAG, ''); }
+
+// "Name: text" on one line, control codes before it dropped → { label, rest }, else null.
+// The label is short and has no sentence punctuation ("？？？" is a name; a short note in
+// brackets after the name, "Guard (old)", is part of it).
+function sceneInline(line) {
+  const m = sceneBare(line)
+    .replace(/^(?:[ \t　]|\\(?![NnVv]\[)[A-Za-z]+\[[^\]\n]*\]|\\[.|!<>^{}$])+/, '')
+    .match(/^([^:：\n]{1,60}?)[:：][ \t　]*(\S.*)$/);
+  if (!m) return null;
+  const bare = sceneHeaderKey(m[1]).replace(/\\[Nn]\[\d+\]/g, 'N').replace(/(\S)\s*[(（][^()（）]{1,12}[)）]$/, '$1');
+  if (!bare || bare.length > 40 || /^[\d\s]+$/.test(bare)) return null;
+  if (/[.!…。,，、;；"“”「」『』【】()（）<>\[\]\\\/]/.test(bare) || /[?？]/.test(bare) && !/^[?？]+$/.test(bare)) return null;
+  return { label: m[1], rest: m[2] };
+}
+
+function sceneActorLabel(key) { return /^\\[Nn]\[\d+\]$/.test(key) || sceneIsActor(key); }
+
+// Is "Name: text" on one line a speaker? Only in a game that writes its actors' lines that
+// way (SCENE_LABEL_HABIT messages of the common events). An actor always is. Another label
+// must start with a capital and not be followed by a value ("Reward: 200"). Up to four
+// words: all capitalised, or seen twice. Up to eight: it ends in two capitalised words (a
+// title before a name, not a sentence) and is all capitalised or seen twice.
+function sceneIsInlineSpeaker(said) {
+  const game = sceneGameLabels();
+  if (!game || !game.inlineHabit) return false;
+  const key = sceneHeaderKey(said.label);
+  if (sceneActorLabel(key)) return true;
+  if (/^(?:\\[CcIi]\[\d+\]|[ \t　])*(?:\\[Vv]\[|[+\-]?\d)/.test(said.rest)) return false;
+  const words = key.split(/\s+/).filter(w => !/^[(（]/.test(w)), lower = w => w[0] !== w[0].toUpperCase();
+  const seen = game.inline.get(key) >= 2;
+  if (!words.length || lower(words[0]) || words.length > 8) return false;
+  if (words.length > 4 && words.slice(-2).some(lower)) return false;
+  return !words.some(lower) || seen;
 }
 
 // Is the "Name:" that opens a message a speaker, and not a heading of the text ("Note:")?
@@ -1291,10 +1351,12 @@ function sceneSpeakers(list) {
 }
 
 // Show Text (101): [faceName, faceIndex, background, position, speakerName (MZ)].
-// flow: some lines were joined, so the window is there to wrap the text (Player.fitText).
+// flow: the window is there to wrap the text (lines were joined, or the game wraps them
+// itself), so a wide line does not shrink it (Player.fitText).
 function sceneMessage(p, lines, st, speakers) {
   let raw = sceneJoinLines(lines), name = p[4] || '';
   if (typeof locText === 'function') raw = locText(raw);   // plugin text keys first: the text may name the speaker
+  raw = sceneBare(raw).replace(/^(?:[ \t]*\n)+/, '');      // blank first lines say nothing about the speaker
   const tag = raw.match(/\\n[cr]?<([^>]*)>/i);
   if (tag) { if (!name) name = tag[1]; raw = raw.replace(tag[0], '').replace(/^[ 	]+/, ''); }
   // A speaker written as a header, 【Name】 first, goes to the name box like the others.
@@ -1317,14 +1379,23 @@ function sceneMessage(p, lines, st, speakers) {
       if (typeof locText === 'function') raw = locText(raw);
     }
   }
+  // "Name: text" written on one line, in a game that names its speakers that way.
+  if (!name && !head && !tag) {
+    const end = raw.indexOf('\n'), said = sceneInline(end < 0 ? raw : raw.slice(0, end));
+    if (said && sceneIsInlineSpeaker(said) && sceneText(said.label, st).trim()) {
+      name = said.label;
+      raw = said.rest + (end < 0 ? '' : raw.slice(end));
+    }
+  }
   return {
     face: p[0] || '', faceIndex: p[1] || 0,
     background: p[2] || 0, position: p[3] == null ? 2 : p[3],
     name: sceneName(sceneText(name, st).trim()),
     text: sceneText(raw, st).replace(/^\s*\n/, ''),
-    flow: typeof translatedWraps === 'function' && translatedWraps()
+    // A word-wrap plugin of the game (S.autoWrap) wraps long lines there too.
+    flow: typeof S !== 'undefined' && !!S.autoWrap || (typeof translatedWraps === 'function' && translatedWraps()
       ? translatedJoin(lines, !!sceneLabel(lines[0] ?? '')).joined
-      : lines.some((l, i) => i < lines.length - 1 && sceneWrapped(l, i)),
+      : lines.some((l, i) => i < lines.length - 1 && sceneWrapped(l, i))),
   };
 }
 
