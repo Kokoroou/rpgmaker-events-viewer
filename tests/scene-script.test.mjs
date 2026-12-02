@@ -422,3 +422,14 @@ test('Live2D plugin commands mark the steps: the player says those characters ar
   const steps = timeline([...say(['Before']), c(356, 0, ['Live2d model show FR 1']), ...say(['After']), c(0, 0)]);
   assert.deepEqual(steps.map(s => s.live2d), [false, true]);
 });
+
+test('a 【Name】 header after a colour code, and a dress event that a switch would skip', () => {
+  const { run, timeline } = setup();
+  const done = [c(111, 0, [0, 5, 0]), c(0, 1), c(411, 0), c(231, 1, [1, 'body', 0, 0, 0, 0, 100, 100, 255, 0]), c(231, 1, [1, 'body2', 0, 0, 0, 0, 100, 100, 255, 0]), c(231, 1, [1, 'body3', 0, 0, 0, 0, 100, 100, 255, 0]), c(0, 1), c(412, 0)];
+  run(`S.startMapId = 3; S.commonEvents = [{ id: 7, name: 'x', list: ${JSON.stringify(done)} }];
+       S.maps.set(3, { mapId: 3, mapName: 's', events: [{ id: 1, pages: [{ trigger: 4, list: [{ code: 121, indent: 0, parameters: [5, 5, 0] }] }] }] })`);
+  const steps = timeline([pic(2, 'face'), ...say(['\\C[17]【King】', '\\C[0]Hello.']), c(0, 0)]);
+  assert.equal(steps[0].msg.name, 'King');
+  assert.equal(steps[0].msg.text, 'Hello.');
+  assert.ok(steps[0].pics[1]);
+});
