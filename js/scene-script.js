@@ -41,7 +41,7 @@ const SCENE_MAX_FRAMES = 240;           // animation frames kept per step
 // ctx: { mapId, evId } of a map event page (its self switches), or nothing.
 function sceneState(list, ctx) {
   const st = {
-    frames: [sceneFrame(list)], pics: {}, bgm: null, bgs: null, savedBgm: null, fade: false, ran: 0, sw: {}, vars: {}, ne: {},
+    frames: [sceneFrame(list)], pics: {}, bgm: null, bgs: null, savedBgm: null, fade: false, ran: 0, sw: {}, vars: {}, ne: {}, guess: {},
     look: { left: SCENE_LOOKAHEAD_BUDGET },   // shared by the copies
     actors: {}, party: null,                  // changes to the starting actors / party
     picVar: false, target: null, dname: null, // PictureVariableSetting
@@ -142,12 +142,20 @@ function scenePicsOf(st) {
 
 function cloneSceneState(st) {
   return {
-    frames: st.frames.map(f => ({ list: f.list, i: f.i, branch: Object.assign({}, f.branch), jumps: Object.assign({}, f.jumps) })),
+    frames: st.frames.map(f => ({ list: f.list, i: f.i, branch: Object.assign({}, f.branch), jumps: Object.assign({}, f.jumps),
+      chain: cloneChains(f.chain) })),
     pics: clonePics(st.pics), bgm: st.bgm, bgs: st.bgs, savedBgm: st.savedBgm, fade: st.fade, ran: st.ran, look: st.look,
-    sw: Object.assign({}, st.sw), vars: Object.assign({}, st.vars), ne: Object.assign({}, st.ne),
+    sw: Object.assign({}, st.sw), vars: Object.assign({}, st.vars), ne: Object.assign({}, st.ne), guess: Object.assign({}, st.guess),
     actors: cloneActors(st.actors), party: st.party && st.party.slice(),
     picVar: st.picVar, target: st.target, dname: st.dname, skit: st.skit && skitClone(st.skit), ll: st.ll && llClone(st.ll), live2d: st.live2d,
   };
+}
+
+function cloneChains(chains) {
+  if (!chains) return chains;
+  const out = {};
+  for (const k in chains) out[k] = Object.assign({}, chains[k], { touched: new Set(chains[k].touched) });
+  return out;
 }
 
 function cloneActors(actors) {
@@ -225,7 +233,9 @@ function sceneRhs(st, p) {
 }
 
 // Remember the answer taken for an unknown value, so later checks agree with it.
+function sceneGuessKey(p) { return p[0] === 0 ? 's' + p[1] : p[0] === 2 ? 'self:' + p[1] : p[0] === 1 ? 'v' + p[1] : ''; }
 function sceneAssume(st, p, truth) {
+  st.guess[sceneGuessKey(p)] = true;
   if (p[0] === 0 || p[0] === 2) {
     st.sw[p[0] === 0 ? p[1] : 'self:' + p[1]] = (p[2] === 0) === truth;
   } else if (p[0] === 1) {
@@ -259,6 +269,7 @@ function sceneControlVariables(st, p) {
   const val = p[3] === 0 || p[3] === 2 ? +p[4] : p[3] === 1 ? st.vars[p[4]] : p[3] === 4 ? sceneScriptName(st, p[4]) : undefined;
   for (let id = p[0]; id <= p[1]; id++) {
     const cur = st.vars[id];
+    delete st.guess['v' + id];
     if (val === undefined || (p[2] !== 0 && cur === undefined)) { delete st.vars[id]; continue; }
     const out = [val, cur + val, cur - val, cur * val, val ? Math.trunc(cur / val) : 0, val ? cur % val : 0][p[2]];
     if (out === undefined) delete st.vars[id];
@@ -665,6 +676,28 @@ function sceneSkipBranch(f, indent) {
   while (f.i < f.list.length && (f.list[f.i].indent || 0) > indent) f.i++;
 }
 
+// Pictures a Conditional Branch at list[at] shows (231), down to its End (412).
+function sceneBranchPics(list, at, indent) {
+  const ids = [];
+  for (let j = at + 1; j < list.length && !(list[j].code === 412 && (list[j].indent || 0) === indent); j++)
+    if (list[j].code === 231 && typeof list[j].parameters[0] === 'number') ids.push(list[j].parameters[0]);
+  return ids;
+}
+
+// Branches in a row, one after the other, on values we do not know (enemy 1 / enemy 2 /
+// …) are alternatives in the game, but the scene takes each as true. When one shows a
+// picture an earlier one showed (the same slot), the pictures go back to what they were
+// before the first, so the alternatives do not pile up on the stage. Branches on other
+// slots (layers: outfit, expression) still add up.
+function sceneAlternative(st, f, at, indent) {
+  const all = f.chain || (f.chain = {});
+  let ch = all[indent];
+  if (!ch || ch.end !== at) ch = all[indent] = { pics: clonePics(st.pics), touched: new Set(), end: -1 };
+  ch.at = at;
+  ch.ids = sceneBranchPics(f.list, at, indent);
+  ch.overlap = ch.ids.some(id => ch.touched.has(id));
+}
+
 // Runs until the next message and returns that step, or null at the end.
 // How much a branch shows from here: its steps plus the different pictures in them
 // (SCENE_LOOKAHEAD steps at most, taking the game's defaults on the way).
@@ -753,14 +786,21 @@ function sceneNext(st, getCommon, plain) {
       case 111: {
         const q = p[0] === 4 ? sceneActorCondition(st, p) : p[0] === 12 ? sceneScriptCondition(st, String(p[1] || '')) : p;
         let r = typeof q === 'boolean' ? q : sceneCondition(st, q);
+        if (!plain && Array.isArray(q) && (r === null || st.guess[sceneGuessKey(q)])) sceneAlternative(st, f, f.i - 1, ind);
         if (r === null) r = plain || st.look.left <= 0 ? sceneAssume(st, q, true) : sceneBestCondition(st, q, ind, getCommon);
         f.branch[ind] = r;
+        const ch = f.chain && f.chain[ind];
+        if (r && ch && ch.at === f.i - 1) {
+          if (ch.overlap) st.pics = clonePics(ch.pics);
+          for (const id of ch.ids) ch.touched.add(id);
+        }
         if (!r) sceneSkipBranch(f, ind);
         break;
       }
-      case 121: for (let id = p[0]; id <= p[1]; id++) st.sw[id] = p[2] === 0; break;
+      case 412: if (f.chain && f.chain[ind]) f.chain[ind].end = f.i; break;
+      case 121: for (let id = p[0]; id <= p[1]; id++) { st.sw[id] = p[2] === 0; delete st.guess['s' + id]; } break;
       case 122: sceneControlVariables(st, p); break;
-      case 123: st.sw['self:' + p[0]] = p[1] === 0; break;
+      case 123: st.sw['self:' + p[0]] = p[1] === 0; delete st.guess['self:' + p[0]]; break;
       case 411: if (f.branch[ind] !== false) sceneSkipBranch(f, ind); break;
       case 113: {   // Break Loop: past the matching Repeat Above
         let depth = 0;
