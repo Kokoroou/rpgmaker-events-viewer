@@ -48,10 +48,12 @@ function sceneState(list, ctx) {
     skit: skitConfigOf() ? skitState() : null,  // stand-up portraits (skit.js)
     ll: llConfigOf() ? llState() : null,        // LL_StandingPictureMV pictures (skit.js)
     base: null,                                 // the base layer's list (sceneBaseLayer)
+    dispatched: false,                          // a dispatcher chose this scene (sceneFromCallers)
   };
   sceneFromSave(st, ctx);
   if (!(typeof S !== 'undefined' && S.save)) {
     sceneFromStart(st);
+    sceneFromCallers(st, list);
     sceneBaseLayer(st, list);
   }
   return st;
@@ -78,6 +80,74 @@ function sceneStartValues() {
 function sceneFromStart(st) {
   const v = sceneStartValues();
   Object.assign(st.vars, v.vars);
+}
+
+/* ── What the callers of a common event have checked ──
+   A scene split off into its own common event is often reached through one chain of calls
+   (a dispatcher on WHO it is about, then the part to play), and does not check those
+   switches again. While exactly one Call Common Event of another common event leads to
+   it, the switches and "variable = constant" checks around that call hold when it is
+   played on its own. Switches checked by branches in a row next to such a check, each
+   only calling an event, are the other choices of the dispatcher: OFF. Behind such a
+   dispatcher, a compound script condition reads a switch nothing set as OFF (it is not
+   "true" just because unreadable: that would draw another choice's pictures). */
+function sceneFromCallers(st, list) {
+  if (typeof S === 'undefined' || !S.commonEvents) return;
+  let target = S.commonEvents.find(e => e && e.list === list);
+  const found = { sw: {}, vars: {} };
+  const seen = new Set();
+  while (target && !seen.has(target.id)) {
+    seen.add(target.id);
+    const sites = [];
+    for (const e of S.commonEvents) {
+      if (!e || e === target) continue;
+      e.list.forEach((c, i) => { if (c.code === 117 && c.parameters[0] === target.id) sites.push({ e, i }); });
+    }
+    if (sites.length !== 1) break;
+    sceneFromSite(st, found, sites[0].e.list, sites[0].i);
+    target = sites[0].e;
+  }
+  Object.assign(st.sw, found.sw);       // stronger than the starting values
+  Object.assign(st.vars, found.vars);
+}
+
+// The checks around list[at], added to found (the nearest call wins: a value there stays).
+function sceneFromSite(st, found, list, at) {
+  let indent = list[at].indent || 0, inElse = false;
+  for (let i = at - 1; i >= 0 && indent > 0; i--) {
+    const c = list[i];
+    if ((c.indent || 0) !== indent - 1) continue;
+    if (c.code === 411) { inElse = true; continue; }
+    indent--;
+    if (c.code === 111) {
+      const p = c.parameters;
+      if (p[0] === 0) {
+        if (!(p[1] in found.sw)) found.sw[p[1]] = (p[2] === 0) !== inElse;
+        if (!inElse && p[2] === 0) sceneOtherChoices(st, found, list, i, indent);
+      } else if (p[0] === 1 && !inElse && p[2] === 0 && p[4] === 0) {
+        if (!(p[1] in found.vars)) found.vars[p[1]] = p[3];
+      }
+    }
+    inElse = false;
+  }
+}
+
+function sceneOtherChoices(st, found, list, at, indent) {
+  const callsOnly = i => {
+    let calls = 0;
+    for (let j = i + 1; j < list.length && (list[j].indent || 0) > indent; j++) {
+      if (list[j].code === 117) calls++;
+      else if (list[j].code !== 0) return false;
+    }
+    return calls > 0;
+  };
+  if (!callsOnly(at)) return;
+  for (const i of sceneSiblings(list, at, indent)) {
+    const p = list[i].parameters;
+    if (i === at || p[0] !== 0 || p[2] !== 0 || !callsOnly(i)) continue;
+    if (!(p[1] in found.sw)) found.sw[p[1]] = false;
+    st.dispatched = true;
+  }
 }
 
 /* ── Stand-up layers a scene leaves to the game ──
@@ -107,7 +177,10 @@ function sceneBaseLayer(st, list) {
   st.base = found.list;
   const common = id => (S.commonEvents.find(e => e && e.id === id) || {}).list;
   const picks = list.some((c, i) => c.code === 111 && sceneAlternatives(found.list, list, i, c.indent || 0, common));
-  st.frames.push(Object.assign(sceneFrame(found.list, true), { picks }));
+  // Behind a dispatcher the base layer draws only what is known (an unset switch is OFF:
+  // else its screen buttons appear), and what it assumed must not steer the scene.
+  if (st.dispatched) st.offSw = true;
+  st.frames.push(Object.assign(sceneFrame(found.list, true), { picks: picks || st.dispatched, off: st.dispatched }));
 }
 
 // Drops the values only assumed (sceneAssume), not set by a command.
@@ -266,8 +339,8 @@ function scenePicsOf(st) {
 function cloneSceneState(st) {
   return {
     frames: st.frames.map(f => ({ list: f.list, i: f.i, branch: Object.assign({}, f.branch), jumps: Object.assign({}, f.jumps),
-      quiet: f.quiet, picks: f.picks, chain: cloneChains(f.chain) })),
-    base: st.base, offSw: st.offSw,
+      quiet: f.quiet, picks: f.picks, off: f.off, chain: cloneChains(f.chain) })),
+    base: st.base, offSw: st.offSw, dispatched: st.dispatched,
     pics: clonePics(st.pics), bgm: st.bgm, bgs: st.bgs, savedBgm: st.savedBgm, fade: st.fade, ran: st.ran, look: st.look,
     sw: Object.assign({}, st.sw), vars: Object.assign({}, st.vars), ne: Object.assign({}, st.ne), guess: Object.assign({}, st.guess),
     actors: cloneActors(st.actors), party: st.party && st.party.slice(),
@@ -572,7 +645,8 @@ function sceneJsEval(st, e, off) {
 
 // Script condition (111 [12, script]): true / false, Conditional Branch params for one
 // unknown check, or true when it cannot be read (like before). In a base layer redrawn
-// for one alternative (st.offSw), an unknown switch in a compound condition is OFF.
+// for one alternative (st.offSw) or behind a dispatcher (st.dispatched), an unknown
+// switch in a compound condition is OFF.
 function sceneScriptCondition(st, src) {
   const e = sceneJsParse(src);
   if (!e) return true;
@@ -580,7 +654,7 @@ function sceneScriptCondition(st, src) {
   if (r !== null) return r;
   const one = sceneJsNative(e);
   if (one) return one;
-  const off = st.offSw ? sceneJsEval(st, e, true) : null;
+  const off = st.offSw || st.dispatched ? sceneJsEval(st, e, true) : null;
   return off === null ? true : off;
 }
 
@@ -934,6 +1008,7 @@ function sceneNext(st, getCommon, plain) {
     if (f.i >= f.list.length) {
       st.frames.pop();
       if (f.picks) sceneForgetGuesses(st);   // the base layer must not pick the alternative
+      if (f.off) st.offSw = false;
       continue;
     }
     if (++st.ran > SCENE_MAX_COMMANDS) { st.frames = []; break; }
