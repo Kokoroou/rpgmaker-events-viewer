@@ -22,6 +22,25 @@ function pluginPicture(cmd) {
   return null;
 }
 
+/* js/plugins.js text → the common events Triacontane's MenuCommonEvent runs inside a menu
+   screen (its parameter lists { SceneName, CommonEventId }; those bound to the map or the
+   battle are left out). They draw that screen with pictures: the scene player must not
+   take one for a base layer (sceneBaseLayer). */
+function menuCommonIds(text) {
+  let list;
+  try { list = JSON.parse(text.slice(text.indexOf('['), text.lastIndexOf(']') + 1)); } catch { return []; }
+  const pl = Array.isArray(list) && list.find(p => p && p.name === 'MenuCommonEvent' && p.status);
+  const ids = new Set();
+  const walk = v => {
+    if (typeof v === 'string') { if (/^\s*[[{]/.test(v)) { try { walk(JSON.parse(v)); } catch {} } return; }
+    if (!v || typeof v !== 'object') return;
+    if (+v.CommonEventId > 0 && !/^Scene_(Map|Battle)$/.test(v.SceneName)) ids.add(+v.CommonEventId);
+    Object.values(v).forEach(walk);
+  };
+  if (pl) walk(pl.parameters);
+  return [...ids];
+}
+
 function sceneStats(list) {
   let pictures = 0, messages = 0, sounds = 0;
   for (const cmd of list || []) {
