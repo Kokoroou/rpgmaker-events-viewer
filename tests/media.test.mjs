@@ -158,3 +158,11 @@ test('treeRoot lists only the folders on the way to a file', async () => {
   assert.match(await run(`Media.image('img/pictures', 'a')`), /^blob:/);
   assert.deepEqual(listed.sort(), ['', 'img/', 'img/pictures/']);
 });
+
+test('fontLine keeps the game ratio (26 px font, 36 px line) when text shrinks', () => {
+  const { run } = setup([]);
+  const line = run('fontLine');
+  assert.equal(line(26, 36, 26), 36);
+  assert.equal(line(26, 36, 20), 27);
+  assert.equal(line(26, 36, 16), 22);
+});
