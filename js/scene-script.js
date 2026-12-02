@@ -13,8 +13,9 @@
      ahead and keeps the one that shows more (on a tie, true), then REMEMBERS it, so
      later checks of the same one agree (a "day == 24 … day == 25 …" chain plays one
      day, not all of them; a bed that sleeps by day and plays a scene by night plays
-     the scene). Control Switches / Variables inside the scene are followed too (a
-     random number takes its minimum);
+     the scene). A switch behind which an event-end routine only puts the game's own
+     screen back is OFF (sceneScreenRestore()). Control Switches / Variables inside the
+     scene are followed too (a random number takes its minimum);
    - checks on an actor (equipment, name, class, party, state) use the game's STARTING
      state (Actors.json, System.json), changed by the scene's own Change Equipment /
      Name / Party / State commands: the default outfit, not every outfit at once.
@@ -397,7 +398,7 @@ function cloneSceneState(st) {
   return {
     frames: st.frames.map(f => ({ list: f.list, i: f.i, branch: Object.assign({}, f.branch), jumps: Object.assign({}, f.jumps),
       quiet: f.quiet, picks: f.picks, off: f.off, chain: cloneChains(f.chain) })),
-    base: st.base, offSw: st.offSw, dispatched: st.dispatched,
+    base: st.base, offSw: st.offSw, dispatched: st.dispatched, read: st.read,
     pics: clonePics(st.pics), bgm: st.bgm, bgs: st.bgs, savedBgm: st.savedBgm, fade: st.fade, ran: st.ran, look: st.look,
     sw: Object.assign({}, st.sw), vars: Object.assign({}, st.vars), ne: Object.assign({}, st.ne), guess: Object.assign({}, st.guess),
     actors: cloneActors(st.actors), party: st.party && st.party.slice(),
@@ -1054,6 +1055,43 @@ function sceneBranchPics(list, at, indent) {
   return ids;
 }
 
+/* ── The game's own screen coming back ──
+   An event-end routine (a common event called after the lines) puts the game's screen
+   back behind a switch: "in a dungeon → call the mini map". Taken as true like other
+   unknown switches, it would draw that screen over the scene. The shape: after a line,
+   inside a called event, a "switch ON" branch without Else that holds nothing but calls
+   of common events which only draw (pictures, never a message or choice). Such a switch
+   reads OFF, as in a new game. Not when a branch next to it has the same shape: those
+   are alternatives, and one of them is to be seen. */
+function sceneOnlyDraws(id, getCommon, seen) {
+  const list = getCommon && getCommon(id);
+  if (!list || seen.has(id)) return !!list;
+  seen.add(id);
+  return list.every(c => c.code !== 101 && c.code !== 102 && c.code !== 105 &&
+    (c.code !== 117 || sceneOnlyDraws(c.parameters[0], getCommon, seen)));
+}
+
+// Is list[at] a "switch ON" branch with only calls of drawing events and no Else?
+function sceneDrawCalls(list, at, indent, getCommon) {
+  const head = list[at].parameters;
+  if (head[0] !== 0 || head[2] !== 0) return false;
+  const seen = new Set();
+  let calls = 0;
+  for (let i = at + 1; i < list.length; i++) {
+    const c = list[i];
+    if ((c.indent || 0) <= indent) return c.code === 412 && calls > 0 &&
+      [...seen].some(id => getCommon(id).some(x => x.code === 231));
+    if (c.code === 117 && sceneOnlyDraws(c.parameters[0], getCommon, seen)) calls++;
+    else if (c.code !== 0 && c.code !== 108 && c.code !== 408) return false;
+  }
+  return false;
+}
+
+function sceneScreenRestore(st, f, at, indent, getCommon) {
+  return !!st.read && !f.quiet && st.frames.length > 1 && sceneDrawCalls(f.list, at, indent, getCommon) &&
+    !sceneSiblings(f.list, at, indent).some(i => i !== at && sceneDrawCalls(f.list, i, indent, getCommon));
+}
+
 // Branches in a row, one after the other, on values we do not know (enemy 1 / enemy 2 /
 // …) are alternatives in the game, but the scene takes each as true. When one shows a
 // picture an earlier one showed (the same slot), the pictures go back to what they were
@@ -1112,7 +1150,7 @@ function sceneNext(st, getCommon, plain) {
   // there, the Move Picture brings it in) is shown for one message: the game hides it
   // on its own, and nothing in the data says when.
   const step = (msg, choices) => {
-    if (msg || choices) sceneDropPopups(st);
+    if (msg || choices) { sceneDropPopups(st); st.read = true; }
     const out = plain ? { msg, choices, pics: st.pics } : {
       msg, choices, sounds, anim: anim.length ? anim : null,
       pics: scenePicsOf(st), bgm: st.bgm, bgs: st.bgs, fade: st.fade,
@@ -1170,6 +1208,7 @@ function sceneNext(st, getCommon, plain) {
         let r = typeof q === 'boolean' ? q : sceneCondition(st, q);
         if (!plain && Array.isArray(q) && (r === null || st.guess[sceneGuessKey(q)])) sceneAlternative(st, f, f.i - 1, ind);
         if (r === null && st.offSw && q[0] === 0) r = sceneAssume(st, q, false);   // a base layer redrawn
+        else if (r === null && q === p && sceneScreenRestore(st, f, f.i - 1, ind, getCommon)) r = sceneAssume(st, q, false);
         else if (r === null) r = plain || st.look.left <= 0 ? sceneAssume(st, q, true) : sceneBestCondition(st, q, ind, getCommon);
         f.branch[ind] = r;
         const ch = f.chain && f.chain[ind];
