@@ -392,7 +392,7 @@ const Player = {
     const names = new Set();
     for (const id in step.pics) names.add(step.pics[id].name);
     for (const f of step.anim || []) for (const id in f.pics) names.add(f.pics[id].name);
-    for (const n of names) Media.image('img/pictures', n);
+    for (const n of names) if (!n.startsWith('spine:')) Media.image('img/pictures', n);
   },
 
   // One animation frame, then wait as long as the game does (1/60 s per frame).
@@ -433,16 +433,20 @@ const Player = {
     for (const id of Object.keys(pics).sort((a, b) => a - b)) {
       const p = pics[id];
       let img = this.imgs.get(id);
+      if (img && !!p.spine !== img.classList.contains('pl-spine')) { img.remove(); img = null; }
       if (!img) {
-        img = document.createElement('img');
-        img.className = 'pl-pic';
-        img.alt = '';
-        img.draggable = false;
-        img.addEventListener('load', () => { this.frame(img); this.grow(img); });
+        img = document.createElement(p.spine ? 'div' : 'img');
+        img.className = p.spine ? 'pl-pic pl-spine' : 'pl-pic';
+        if (!p.spine) {
+          img.alt = '';
+          img.draggable = false;
+          img.addEventListener('load', () => { this.frame(img); this.grow(img); });
+        }
         this.imgs.set(id, img);
       }
       this.el.pics.appendChild(img);   // keeps picture-number order
-      if (img.dataset.name !== p.name) {
+      if (p.spine) this.renderSpine(img, p);
+      else if (img.dataset.name !== p.name) {
         img.dataset.name = p.name;
         img.removeAttribute('src');
         img.style.visibility = 'hidden';
@@ -467,11 +471,44 @@ const Player = {
       } else if (!pictureFrames(p.name)) {
         img.style.width = img.style.height = img.style.objectFit = '';
       }
-      img.style.opacity = p.opacity / 255;
+      img.style.opacity = p.opacity / 255 * (p.spine ? (p.spine.visible ? p.spine.color[3] : 0) : 1);
       img.style.mixBlendMode = ['normal', 'plus-lighter', 'multiply', 'screen'][p.blend] || 'normal';
       const d = animate && p.dur ? p.dur / 60 : 0;
       img.style.transition = d ? `left ${d}s linear, top ${d}s linear, transform ${d}s linear, opacity ${d}s linear` : '';
     }
+  },
+
+  // A Spine character (spine.js): a box at the picture's place holding a canvas with the
+  // pose, drawn off screen first so a change of expression does not blink.
+  renderSpine(box, p) {
+    const sp = p.spine, k = Math.min(1, Math.max(Math.abs(p.sx), Math.abs(p.sy)) / 100 * 1.5) || 1;
+    const key = spineKey(sp) + k;
+    box.dataset.name = p.name;
+    if (box.dataset.key === key) { this.placeSpine(box, sp); return; }
+    box.dataset.key = key;
+    Media.spine(spineFile(S.spine, sp.skeleton)).then(asset => {
+      if (box.dataset.key !== key) return;
+      if (!asset) { box.textContent = ''; this.miss('img/spines/' + sp.skeleton); return; }
+      const pose = spinePose(asset.data, asset.atlas, sp);
+      const fit = Math.min(k, 4096 / Math.max(1, pose.w, pose.h));
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.max(1, Math.round(pose.w * fit));
+      canvas.height = Math.max(1, Math.round(pose.h * fit));
+      spineDraw(canvas.getContext('2d'), pose, asset.images, fit);
+      canvas.style.width = pose.w + 'px';
+      canvas.style.height = pose.h + 'px';
+      box.dataset.x = pose.x;
+      box.dataset.y = pose.y;
+      box.textContent = '';
+      box.appendChild(canvas);
+      this.placeSpine(box, sp);
+    });
+  },
+
+  // setOffset / setScale, in the picture's own units.
+  placeSpine(box, sp) {
+    const canvas = box.firstChild;
+    if (canvas) canvas.style.transform = `translate(${sp.x}px, ${sp.y}px) scale(${sp.sx}, ${sp.sy}) translate(${box.dataset.x}px, ${box.dataset.y}px)`;
   },
 
   // A sprite sheet ("Name[CxR]", pictureFrames) shows its first frame: the <img> is one

@@ -60,6 +60,8 @@ body.pl-open { overflow: hidden; }
   color: #fff; font-size: 26px; line-height: 36px;
 }
 .pl-pic { position: absolute; max-width: none; transform-origin: 0 0; pointer-events: none; }
+.pl-spine { width: 0; height: 0; }
+.pl-spine canvas { position: absolute; left: 0; top: 0; max-width: none; transform-origin: 0 0; }
 .pl-pic[data-origin="1"] { transform-origin: center; }
 .pl-pic[data-origin="2"] { transform-origin: 50% 100%; }
 #pl-fade { position: absolute; inset: 0; z-index: 1; background: #000; opacity: 0; pointer-events: none; transition: opacity .3s var(--ease); }

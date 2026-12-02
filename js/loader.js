@@ -257,6 +257,7 @@ async function loadFiles(files, id, guard, name) {
     S.skit = null;
     S.ll = null;
     S.newlineCode = false;   // "\n" in a text is a line break (UsableCarriageReturn)
+    S.spine = null;         // PictureSpine's skeleton files (spine.js)
     S.menuCommons = null;   // common events a menu plugin runs in a menu screen (scenes.js)
     Media.text('js/plugins.js').then(t => {
       if (id !== current || !t) return;
@@ -269,6 +270,7 @@ async function loadFiles(files, id, guard, name) {
         S.newlineCode = true;
         if (typeof redrawPage === 'function') redrawPage();
       }
+      if (t.indexOf('PictureSpine') >= 0) S.spine = spineConfig(t);
       if (t.indexOf('MenuCommonEvent') >= 0) S.menuCommons = menuCommonIds(t);
       if (t.indexOf('TRP_Skit') < 0) return;
       const cfg = skitConfig(t);

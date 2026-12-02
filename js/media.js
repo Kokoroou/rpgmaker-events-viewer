@@ -162,10 +162,12 @@ const Media = {
   screen: null,        // Promise<{width, height, guess?}> (guess: MV's default, nothing read)
   grown: null,         // the screen size a picture showed (stageFromPicture), for the whole game
   urls: new Map(),     // 'img/pictures/name' → Promise<blob URL | null>
+  spines: new Map(),   // skeleton file → Promise<{data, atlas, images} | null> (spine.js)
 
   reset(root, system) {
     for (const p of this.urls.values()) p.then(u => { if (u) URL.revokeObjectURL(u); });
     this.urls = new Map();
+    this.spines = new Map();
     this.root = root;
     this.key = (system && system.encryptionKey) || '';
     this.rm2k = !!(system && system.engine === 'rm2k');
@@ -223,6 +225,31 @@ const Media = {
       })());
     }
     return this.urls.get(key);
+  },
+
+  // A PictureSpine skeleton: img/spines/<name>.json, its .atlas and the atlas's pages.
+  spine(name) {
+    if (!this.spines.has(name)) {
+      this.spines.set(name, (async () => {
+        try {
+          const json = await this.text(`img/spines/${name}.json`);
+          const text = await this.text(`img/spines/${name}.atlas`);
+          if (!json || !text) return null;
+          const atlas = spineAtlas(text), images = {};
+          const folder = `img/spines/${name}`.replace(/\/[^/]*$/, '');
+          for (const page of atlas.pages) {
+            const url = await this.url(folder, page.replace(/\.png$/i, ''), IMAGE_EXTS);
+            if (!url) return null;
+            const img = new Image();
+            img.src = url;
+            await img.decode();
+            images[page] = img;
+          }
+          return { data: JSON.parse(json), atlas, images };
+        } catch { return null; }
+      })());
+    }
+    return this.spines.get(name);
   },
 
   image(folder, name) { return this.url(folder, name, IMAGE_EXTS); },

@@ -26,6 +26,7 @@ const S = {
   sceneEntry:       null,       // the page on screen as a scene: what the Play buttons play (app.js, player.js)
   skit:             null,       // TRP_Skit portrait settings from js/plugins.js (skit.js)
   menuCommons:      null,       // common events a menu plugin runs in a menu screen, from js/plugins.js (scenes.js)
+  spine:            null,       // PictureSpine's skeleton files, from js/plugins.js (spine.js)
   loc:              null,       // plugin text keys → text, from the game's loc/ files (loc.js)
   save:             null,       // an open save file (save.js): switches, variables, self switches, actors, party (memory only)
 };
