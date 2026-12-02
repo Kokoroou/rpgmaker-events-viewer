@@ -544,9 +544,12 @@ function sceneText(str, st) {
 
 // Message lines → text. A line that ends in a space was wrapped by a tool (a translation
 // patch, a word-wrap script) for a narrower window: it is joined to the next one so the
-// player's window wraps the text itself. Any other line end is the author's own break.
+// player's window wraps the text itself. Any other line end is the author's own break,
+// and so is one after a sentence end or a speaker header ("【Name】" padded with spaces),
+// which a wrapping tool does not leave at the end of a line.
 function sceneJoinLines(lines) {
-  return lines.reduce((out, l, i) => i === 0 ? l : out + (/[ \t]$/.test(lines[i - 1]) ? '' : '\n') + l, '');
+  const wrapped = l => /[ \t]$/.test(l) && !/[.!?…。！？」』】)）~～♥♡★☆"”'’][ \t]*$/.test(l);
+  return lines.reduce((out, l, i) => i === 0 ? l : out + (wrapped(lines[i - 1]) ? '' : '\n') + l, '');
 }
 
 // Show Text (101): [faceName, faceIndex, background, position, speakerName (MZ)].

@@ -80,6 +80,10 @@ body.pl-open { overflow: hidden; }
 #pl-msg.pl-bg-0 { left: 8px; right: 8px; background: var(--pl-win); border: 2px solid var(--pl-win-bd); border-radius: 10px; }
 #pl-msg.pl-bg-0.pl-pos-2 { bottom: 8px; }
 #pl-msg.pl-bg-0.pl-pos-0 { top: 8px; }
+/* Transparent window: the game draws only the text (outlined); here it gets a light backing so it stays readable over a picture */
+#pl-msg.pl-bg-2:not(.pl-only-choices):not(.pl-scroll) { left: 8px; right: 8px; background: rgba(0,0,0,.45); border-radius: 10px; }
+#pl-msg.pl-bg-2.pl-pos-2:not(.pl-only-choices) { bottom: 8px; }
+#pl-msg.pl-bg-2.pl-pos-0 { top: 8px; }
 #pl-msg.pl-bg-1 { background: linear-gradient(90deg, transparent, rgba(0,0,0,.7) 15%, rgba(0,0,0,.7) 85%, transparent); }
 #pl-msg.pl-has-face { padding-left: 182px; }
 #pl-msg.pl-scroll { top: 0; bottom: 0; display: flex; align-items: center; justify-content: center; text-align: center; background: rgba(0,0,0,.55); }
