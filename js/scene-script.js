@@ -19,6 +19,8 @@
    - checks on an actor (equipment, name, class, party, state) use the game's STARTING
      state (Actors.json, System.json), changed by the scene's own Change Equipment /
      Name / Party / State commands: the default outfit, not every outfit at once.
+     A wardrobe kept in the party (3+ "actor in party" branches in a row, all drawing
+     on one picture number, none of those actors in) wears the first (sceneWardrobe).
      Unknown skills are tried both ways like unknown switches;
    - simple scripts are followed: script conditions on variables, switches and shown
      pictures, $gameVariables / $gameSwitches assignments, $gameScreen.showPicture /
@@ -214,14 +216,17 @@ function sceneChoiceRange(id) {
    body when played on its own. The first common event that shows 3+ different files on
    one picture number below the scene's own pictures runs first, with the starting values
    above (the outfit the game starts with). It only draws: its frames are QUIET, and so are
-   those of the events it calls (no messages or choices). */
+   those of the events it calls (no messages or choices). The events that draw a menu screen
+   are never one (sceneScreenCommons). */
 const SCENE_BASE_GAP = 10;   // picture numbers below the scene's own that a base layer may use
 function sceneBaseLayer(st, list) {
   if (typeof S === 'undefined' || !S.commonEvents) return;
   const own = list.filter(c => c.code === 231 && c.parameters).map(c => +c.parameters[0]);
   if (!own.length) return;
   const low = Math.min(...own);
+  const screens = sceneScreenCommons();
   const found = S.commonEvents.find(e => {
+    if (screens.has(e.id)) return false;
     // A dress event mostly draws: one with choices or a run of messages is a scene itself
     // (a CG sequence also shows many files on one picture), and what it calls would drag
     // the game's own screen (a mini map, the top bar) into the player.
@@ -239,6 +244,32 @@ function sceneBaseLayer(st, list) {
   // else its screen buttons appear), and what it assumed must not steer the scene.
   if (st.dispatched) st.offSw = true;
   st.frames.push(Object.assign(sceneFrame(found.list, true), { picks: picks || st.dispatched, off: st.dispatched }));
+}
+
+// The common events that draw a menu screen: those a menu plugin runs there (S.menuCommons,
+// menuCommonIds in scenes.js) and those only they call (no other common event and no map
+// event read so far). Cached until the plugin list or the number of maps read changes.
+let sceneScreens = { menus: null, maps: null, size: -1, ids: null };
+function sceneScreenCommons() {
+  const menus = typeof S !== 'undefined' && S.menuCommons;
+  if (!menus || !menus.length) return new Set();
+  const size = S.maps ? S.maps.size : 0;
+  if (sceneScreens.menus === menus && sceneScreens.maps === S.maps && sceneScreens.size === size) return sceneScreens.ids;
+  const out = new Set(menus);
+  sceneScreens = { menus, maps: S.maps, size, ids: out };
+  const callers = new Map(), onMap = new Set();
+  const calls = (list, fn) => { for (const c of list || []) if (c.code === 117) fn(c.parameters[0]); };
+  for (const e of S.commonEvents) if (e) calls(e.list, id => (callers.get(id) || callers.set(id, []).get(id)).push(e.id));
+  for (const m of (S.maps ? S.maps.values() : [])) for (const ev of m.events) for (const pg of ev.pages) calls(pg.list, id => onMap.add(id));
+  for (let grew = true; grew;) {
+    grew = false;
+    for (const [id, by] of callers) {
+      if (out.has(id) || onMap.has(id) || !by.every(x => out.has(x))) continue;
+      out.add(id);
+      grew = true;
+    }
+  }
+  return out;
 }
 
 // Drops the values only assumed (sceneAssume), not set by a command.
@@ -580,6 +611,31 @@ function sceneActorCondition(st, p) {
     case 5: return a.equips.slice(1).indexOf(p[3]) >= 0;
     case 6: return !!st.sw['state:' + p[1] + ':' + p[3]];
   }
+  return true;
+}
+
+/* Some games keep what a character wears as a stand-in actor in the party: one Conditional
+   Branch per outfit, in a row, each drawing the body on the same picture number. The start
+   of the game has none of them (the player picks one later), so the scene would show a face
+   without a body. Without a save, the first of 3 or more such branches (none with an Else)
+   is worn: its actor joins the party, so later checks agree. */
+const SCENE_WARDROBE = 3;
+function sceneWardrobe(st, list, at, indent) {
+  if (typeof S !== 'undefined' && S.save) return false;
+  const sibs = sceneSiblings(list, at, indent);
+  if (sibs.length < SCENE_WARDROBE || sibs[0] !== at) return false;
+  const party = sceneParty(st);
+  let shared = null;
+  for (const i of sibs) {
+    const p = list[i].parameters;
+    if (p[0] !== 4 || p[2] !== 0 || party.indexOf(p[1]) >= 0) return false;
+    for (let j = i + 1; j < list.length && !(list[j].code === 412 && (list[j].indent || 0) === indent); j++)
+      if (list[j].code === 411 && (list[j].indent || 0) === indent) return false;
+    const pics = sceneBranchPics(list, i, indent);
+    shared = shared ? shared.filter(n => pics.indexOf(n) >= 0) : pics;
+  }
+  if (!shared.length) return false;
+  st.party = party.concat(list[at].parameters[1]);
   return true;
 }
 
@@ -1162,7 +1218,7 @@ function sceneNext(st, getCommon, plain) {
   // Show Choices (102): [choices, cancelType, defaultType, …]. The richest branch is
   // taken until the viewer picks another one (sceneChoose).
   const choicesOf = cmd => {
-    const p = cmd.parameters || [], parts = (p[0] || []).map(choiceParts), items = parts.map(c => sceneText(c.text, st));
+    const p = cmd.parameters || [], parts = (p[0] || []).map(choiceParts), items = plain ? parts : parts.map(c => sceneText(c.text, st));
     const def = p[2] >= 0 && p[2] < items.length ? p[2] : 0;
     const chosen = plain || items.length < 2 ? def : sceneBestChoice(st, cmd.indent || 0, items.length, def, getCommon);
     const top = st.frames[st.frames.length - 1];
@@ -1187,7 +1243,8 @@ function sceneNext(st, getCommon, plain) {
         while (f.i < f.list.length && f.list[f.i].code === 401) lines.push(String(f.list[f.i++].parameters[0] ?? ''));
         if (f.quiet) break;
         if (st.ll) llApply(st.ll, lines.join('\n'), n => st.vars[n]);
-        const msg = sceneMessage(p, lines, st, sceneSpeakers(f.list));
+        // Looking ahead only counts the message: its text is not worked out.
+        const msg = plain || sceneMessage(p, lines, st, sceneSpeakers(f.list));
         let choices = null;
         if (f.i < f.list.length && f.list[f.i].code === 102) choices = choicesOf(f.list[f.i++]);
         return step(msg, choices);
@@ -1196,7 +1253,7 @@ function sceneNext(st, getCommon, plain) {
         const lines = [];
         while (f.i < f.list.length && f.list[f.i].code === 405) lines.push(String(f.list[f.i++].parameters[0] ?? ''));
         if (f.quiet) break;
-        return step({ face: '', faceIndex: 0, background: 1, position: 1, name: '', text: sceneText(lines.join('\n'), st), scroll: true }, null);
+        return step(plain || { face: '', faceIndex: 0, background: 1, position: 1, name: '', text: sceneText(lines.join('\n'), st), scroll: true }, null);
       }
       case 102:
         if (f.quiet) { f.branch[ind] = p[2] >= 0 ? p[2] : 0; break; }
@@ -1206,6 +1263,7 @@ function sceneNext(st, getCommon, plain) {
       case 111: {
         const q = p[0] === 4 ? sceneActorCondition(st, p) : p[0] === 12 ? sceneScriptCondition(st, String(p[1] || '')) : p;
         let r = typeof q === 'boolean' ? q : sceneCondition(st, q);
+        if (r === false && p[0] === 4 && p[2] === 0) r = sceneWardrobe(st, f.list, f.i - 1, ind);
         if (!plain && Array.isArray(q) && (r === null || st.guess[sceneGuessKey(q)])) sceneAlternative(st, f, f.i - 1, ind);
         if (r === null && st.offSw && q[0] === 0) r = sceneAssume(st, q, false);   // a base layer redrawn
         else if (r === null && q === p && sceneScreenRestore(st, f, f.i - 1, ind, getCommon)) r = sceneAssume(st, q, false);
