@@ -57,7 +57,7 @@ function sceneState(list, ctx) {
   };
   sceneFromSave(st, ctx);
   if (!(typeof S !== 'undefined' && S.save)) {
-    sceneFromStart(st);
+    sceneFromStart(st, list);
     sceneFromSetup(st, list, ctx);
     sceneFromCallers(st, list);
     sceneBaseLayer(st, list);
@@ -83,9 +83,89 @@ function sceneStartValues() {
   return out;
 }
 
-function sceneFromStart(st) {
+function sceneFromStart(st, list) {
   const v = sceneStartValues();
   Object.assign(st.vars, v.vars);
+  for (const id of sceneRestingOff(list)) st.sw[id] = false;
+}
+
+/* ── Switches that rest OFF between uses ──
+   Two kinds of switch are not part of the story, and trying both answers (which takes
+   the one drawing more) stacks pictures the game never shows together.
+   - An argument of the common events that read it: set just before a call ("draw this
+     one on the right") and turned OFF again, outside any branch, by the event that
+     checked it (SCENE_ARGUMENT_USES such events or more).
+   - A battle mode: turned ON, outside any branch, only by the common event the troops'
+     battle events call (SCENE_BATTLE_TROOPS troops or more, S.troops), and OFF
+     somewhere else. Not for a scene that is itself played in battle (a troop calls it,
+     directly or through other common events).
+   Both start OFF; what the scene, its callers or a save sets still holds. */
+const SCENE_ARGUMENT_USES = 5;
+const SCENE_BATTLE_TROOPS = 5;
+let sceneResting = { cevs: null, troops: null, maps: null, size: -1 };
+function sceneRestingOff(list) {
+  if (typeof S === 'undefined' || !S.commonEvents) return [];
+  const size = S.maps ? S.maps.size : 0, r = sceneResting;
+  if (r.cevs !== S.commonEvents || r.troops !== S.troops || r.maps !== S.maps || r.size !== size) {
+    sceneResting = { cevs: S.commonEvents, troops: S.troops, maps: S.maps, size,
+      args: sceneArgumentSwitches(), ...sceneBattleModes() };
+  }
+  const own = S.commonEvents.find(e => e && e.list === list);
+  return own && sceneResting.battle.has(own.id) ? sceneResting.args : sceneResting.args.concat(sceneResting.modes);
+}
+
+function sceneArgumentSwitches() {
+  const uses = {};
+  for (const e of S.commonEvents) {
+    if (!e) continue;
+    const checked = new Set(), reset = new Set();
+    for (const c of e.list) {
+      const p = c.parameters || [];
+      if (c.code === 111 && p[0] === 0) checked.add(p[1]);
+      else if (c.code === 121 && !c.indent && p[2] === 1 && p[0] === p[1] && checked.has(p[0])) reset.add(p[0]);
+    }
+    for (const id of reset) uses[id] = (uses[id] || 0) + 1;
+  }
+  return Object.keys(uses).filter(id => uses[id] >= SCENE_ARGUMENT_USES).map(Number);
+}
+
+// { modes: the battle mode switches, battle: ids of the common events played in battle }
+function sceneBattleModes() {
+  const modes = [], battle = new Set();
+  if (!S.troops) return { modes, battle };
+  const commons = new Map(S.commonEvents.filter(Boolean).map(e => [e.id, e.list]));
+  const callers = {};   // common event → how many troops call it
+  for (const lists of S.troops) {
+    const called = new Set();
+    for (const list of lists) for (const c of list) if (c.code === 117) called.add(c.parameters[0]);
+    for (const id of called) callers[id] = (callers[id] || 0) + 1;
+  }
+  const todo = Object.keys(callers).map(Number);
+  while (todo.length) {
+    const id = todo.pop();
+    if (battle.has(id)) continue;
+    battle.add(id);
+    for (const c of commons.get(id) || []) if (c.code === 117) todo.push(c.parameters[0]);
+  }
+  const starts = new Set(Object.keys(callers).map(Number).filter(id => callers[id] >= SCENE_BATTLE_TROOPS));
+  if (!starts.size) return { modes, battle };
+  const on = new Set(), off = new Set(), elsewhere = new Set();
+  const scan = (list, start) => {
+    for (const c of list || []) {
+      if (c.code !== 121) continue;
+      const [from, to, value] = c.parameters;
+      for (let id = from; id <= to; id++) {
+        if (value !== 0) off.add(id);
+        else if (start && !c.indent) on.add(id);
+        else elsewhere.add(id);
+      }
+    }
+  };
+  for (const [id, list] of commons) scan(list, starts.has(id));
+  for (const lists of S.troops) for (const list of lists) scan(list);
+  for (const m of (S.maps ? S.maps.values() : [])) for (const ev of m.events) for (const pg of ev.pages) scan(pg.list);
+  for (const id of on) if (off.has(id) && !elsewhere.has(id)) modes.push(id);
+  return { modes, battle };
 }
 
 /* ── What the callers of a common event have checked ──
