@@ -175,6 +175,7 @@
   .pl-side { width: 48px; height: 48px; border: 1px solid rgba(248, 250, 252, .28); border-radius: 8px; background: rgba(2, 6, 23, .6); }
   #pl-frame { border-radius: 6px; border: 1px solid rgba(248, 250, 252, .28); box-shadow: none; }
   #pl-namebox { background: #4ade80; border-color: #4ade80; color: #020617; text-shadow: none; font-weight: 700; border-radius: 8px 8px 0 0; margin-bottom: 0; bottom: calc(100% + 2px); }
+  #pl-msg.pl-pos-0 #pl-namebox { top: calc(100% + 2px); bottom: auto; margin: 0; border-radius: 0 0 8px 8px; }   /* window at the top: the name hangs below it */
   #pl-count { font: 13px var(--mono); color: #cbd5e1; }
   #pl-seek, #pl-vol { accent-color: #4ade80; min-height: 32px; }
   .pl-bar { padding: 8px 16px 16px; }
