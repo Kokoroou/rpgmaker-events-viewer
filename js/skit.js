@@ -183,3 +183,52 @@ function skitPictures(cfg, s, equipsOf) {
   }
   return pics;
 }
+
+/* ── Stand-up pictures of LL_StandingPictureMV (no DOM, tested in node) ──
+   The plugin lists pictures by id (`sPictures`: file in img/pictures, origin, x / y for
+   each of 4 places, scale, reverse for places 2 and 4, opacity). A message shows them
+   with control codes: \F[id] \FF[id] \FFF[id] \FFFF[id] (place 1-4), \FH[ON] keeps them
+   after the window closes, \FH[OFF] drops them. Motions, focus and fades are skipped. */
+
+// js/plugins.js text → { pics: { id: {...} } } or null (plugin not enabled / no pictures).
+function llConfig(text) {
+  let list;
+  try { list = JSON.parse(text.slice(text.indexOf('['), text.lastIndexOf(']') + 1)); } catch { return null; }
+  const pl = list.find(p => p && p.name === 'LL_StandingPictureMV' && p.status);
+  if (!pl) return null;
+  const pics = {}, num = (v, d) => (v === undefined || v === '' || isNaN(+v) ? d : +v);
+  for (const e of skitParam(pl.parameters && pl.parameters.sPictures) || []) {
+    if (!e || typeof e !== 'object' || !e.id || !e.imageName) continue;
+    const at = k => [num(e[k], 0), num(e[k + '2'], 0), num(e[k + '3'], 0), num(e[k + '4'], 0)];
+    pics[e.id] = { name: String(e.imageName), origin: num(e.origin, 0), x: at('x'), y: at('y'), sx: num(e.scaleX, 100), sy: num(e.scaleY, 100), rev: num(e.reverse, 1), opacity: num(e.opacity, 255) };
+  }
+  return Object.keys(pics).length ? { pics } : null;
+}
+
+function llState() { return { slots: [null, null, null, null], hold: false }; }
+function llClone(s) { return { slots: s.slots.slice(), hold: s.hold }; }
+
+// One message's control codes → the state. varValue(n) gives \V[n]. A message with no
+// code and no hold shows nothing; a processChar command (keep: true) adds to what is there.
+function llApply(s, text, varValue, keep) {
+  if (!s.hold && !keep) s.slots = [null, null, null, null];
+  const re = /\\(FH|F{1,4})\[([^\]]*)\]/gi;
+  let m;
+  while ((m = re.exec(String(text || '')))) {
+    const arg = m[2].replace(/\\V\[(\d+)\]/gi, (_, n) => { const v = varValue && varValue(+n); return v === undefined ? '' : v; }).trim();
+    if (m[1].toUpperCase() === 'FH') {
+      s.hold = /^on$/i.test(arg);
+      if (!s.hold) s.slots = [null, null, null, null];
+    } else s.slots[m[1].length - 1] = arg || null;
+  }
+}
+
+function llPictures(cfg, s) {
+  const out = [];
+  s.slots.forEach((id, k) => {
+    const e = id && cfg.pics[id];
+    if (!e) return;
+    out.push({ name: e.name, origin: e.origin, x: e.x[k], y: e.y[k], sx: e.sx * (k === 1 || k === 3 ? e.rev : 1), sy: e.sy, opacity: e.opacity, blend: 0, dur: 0 });
+  });
+  return out;
+}
