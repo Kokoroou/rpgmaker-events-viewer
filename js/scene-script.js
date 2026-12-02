@@ -48,7 +48,55 @@ function sceneState(list, ctx) {
     skit: skitConfigOf() ? skitState() : null,  // stand-up portraits (skit.js)
   };
   sceneFromSave(st, ctx);
+  if (!(typeof S !== 'undefined' && S.save)) {
+    sceneFromStart(st);
+    sceneBaseLayer(st, list);
+  }
   return st;
+}
+
+/* ── The game's own starting values (no save open) ──
+   The start map's autorun / parallel pages set the starting switches and variables
+   (the outfit worn, the difficulty …) with constants; the first value set wins. */
+function sceneStartValues() {
+  const out = { sw: {}, vars: {} };
+  const map = typeof S !== 'undefined' && S.maps && S.startMapId && S.maps.get(S.startMapId);
+  if (!map) return out;
+  for (const ev of map.events) for (const pg of ev.pages) {
+    if (pg.trigger !== 3 && pg.trigger !== 4) continue;
+    for (const c of pg.list) {
+      const p = c.parameters || [];
+      if (c.code === 121) for (let id = p[0]; id <= p[1]; id++) { if (!(id in out.sw)) out.sw[id] = p[2] === 0; }
+      else if (c.code === 122 && p[2] === 0 && p[3] === 0) for (let id = p[0]; id <= p[1]; id++) { if (!(id in out.vars)) out.vars[id] = +p[4]; }
+    }
+  }
+  return out;
+}
+
+function sceneFromStart(st) {
+  const v = sceneStartValues();
+  Object.assign(st.sw, v.sw);
+  Object.assign(st.vars, v.vars);
+}
+
+/* ── Stand-up layers a scene leaves to the game ──
+   A layered stand-up (body, outfit, face, hat …) is drawn by a common event that the
+   map events call before the scene; a scene that only shows the upper layers has no
+   body when played on its own. The first common event without messages that shows 3+
+   different files on one picture number below the scene's own pictures runs first,
+   with the starting values above (the outfit the game starts with). */
+function sceneBaseLayer(st, list) {
+  if (typeof S === 'undefined' || !S.commonEvents) return;
+  const own = list.filter(c => c.code === 231 && c.parameters).map(c => +c.parameters[0]);
+  if (!own.length) return;
+  const low = Math.min(...own);
+  const found = S.commonEvents.find(e => {
+    if (e.list.some(c => c.code === 101 || c.code === 102 || c.code === 105)) return false;
+    const names = {};
+    for (const c of e.list) if (c.code === 231 && c.parameters && c.parameters[1] && +c.parameters[0] < low) (names[c.parameters[0]] = names[c.parameters[0]] || new Set()).add(c.parameters[1]);
+    return Object.keys(names).some(k => names[k].size >= 3);
+  });
+  if (found) st.frames.push(sceneFrame(found.list));
 }
 
 // With a save file open (save.js, S.save) every switch and variable is known from the
@@ -558,6 +606,9 @@ function sceneMessage(p, lines, st) {
   if (typeof locText === 'function') raw = locText(raw);   // plugin text keys first: the text may name the speaker
   const tag = raw.match(/\\n[cr]?<([^>]*)>/i);
   if (tag) { if (!name) name = tag[1]; raw = raw.replace(tag[0], '').replace(/^[ 	]+/, ''); }
+  // A speaker written as a header, 【Name】 first, goes to the name box like the others.
+  const head = !name && raw.match(/^[ \t]*【([^】\n]{1,40})】[ \t]*\n?[ \t]*/);
+  if (head) { name = head[1]; raw = raw.slice(head[0].length); }
   return {
     face: p[0] || '', faceIndex: p[1] || 0,
     background: p[2] || 0, position: p[3] == null ? 2 : p[3],
