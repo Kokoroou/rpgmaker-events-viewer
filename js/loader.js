@@ -257,6 +257,7 @@ async function loadFiles(files, id, guard, name) {
     S.skit = null;
     S.ll = null;
     S.newlineCode = false;   // "\n" in a text is a line break (UsableCarriageReturn)
+    S.autoWrap = false;      // the game wraps long message lines itself (Phileas_TextWrap)
     S.spine = null;         // PictureSpine's skeleton files (spine.js)
     S.menuCommons = null;   // common events a menu plugin runs in a menu screen (scenes.js)
     S.troops = null;        // battle events: they tell which switches only mean "in battle"
@@ -272,6 +273,7 @@ async function loadFiles(files, id, guard, name) {
         S.newlineCode = true;
         if (typeof redrawPage === 'function') redrawPage();
       }
+      if (/"name":\s*"[^"]*Phileas_TextWrap",\s*"status":\s*true/.test(t)) S.autoWrap = true;
       if (t.indexOf('PictureSpine') >= 0) S.spine = spineConfig(t);
       if (t.indexOf('MenuCommonEvent') >= 0) S.menuCommons = menuCommonIds(t);
       if (t.indexOf('TRP_Skit') < 0) return;

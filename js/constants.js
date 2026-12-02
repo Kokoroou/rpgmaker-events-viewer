@@ -72,6 +72,9 @@ function newlineCodes(str) {
   return str.replace(/(\\\\)|\\n(?!\[|[crl]?<)|\\N(?![A-Za-z\[<])/g, (m, escaped) => escaped || '\n');
 }
 
+// A speech bubble plugin's tag ("<qp:event,width,x,y>"): where the window goes, not text.
+const SCENE_BUBBLE_TAG = /<qp:[^<>\n]*>/gi;
+
 // Some message plugins read HTML-like tags in the text (<br>, <b>, <i>, <font …>,
 // <WordWrap>). <br> becomes a line break, other tags are dropped and the common
 // entities decoded. "<3", "a < b" and a "\n<Name>" speaker tag are left alone. A line that opens
@@ -79,6 +82,7 @@ function newlineCodes(str) {
 // command is not text, only what follows is.
 function textTags(str) {
   return newlineCodes(String(str || ''))
+    .replace(SCENE_BUBBLE_TAG, '')
     .replace(/^_[a-z]+\[[^\]\n]*\][ \t　]*/gim, '')
     .replace(/(?<!\\[A-Za-z]*)<br\s*\/?>/gi, '\n')
     .replace(/(?<!\\[A-Za-z]*)<\/?[A-Za-z][\w:-]*(?:\s[^<>]*)?\/?>/g, '')
