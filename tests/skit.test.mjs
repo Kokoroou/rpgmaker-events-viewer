@@ -101,3 +101,37 @@ test('equipment notes <costume:name> dress the actor; a Change Equipment in the 
   assert.deepEqual(names(steps[0]).slice(2), ['busts/ann/costume_shirt_normal']);
   assert.deepEqual(names(steps[1]).slice(2), ['busts/ann/costume_bare_normal', 'busts/ann/costume_tattoo_normal']);   // the shirt is replaced: the default bare costume is back
 });
+
+test('names such as __proto__ or constructor in commands and settings never reach Object.prototype', () => {
+  const run = setup();
+  const keys = ['show', 'pos', 'pose', 'exp', 'name', 'priority', 'costumes', 'offsetY'];
+  const clean = () => keys.filter(k => run(`k => k in ({})`)(k));
+  const steps = plain(run('sceneTimeline')([
+    cmd('skit show __proto__ x 3'), cmd('skit pose __proto__ x evil e'), cmd('skit costume on __proto__ shirt'),
+    cmd('skit show constructor x 3'), cmd('skit exp toString x 8'), cmd('skit costume on hasOwnProperty shirt'),
+    cmd('スキット 表示 Ann t constructor'), ...say('One'), c(0, 0),
+  ], () => null));
+  assert.deepEqual(clean(), []);
+  assert.deepEqual(names(steps[0]), ['busts/ann/normal', 'busts/ann/normal_default', 'busts/ann/costume_bare_normal']);
+
+  // The same names in the plugin settings are skipped, not stored.
+  const js = o => JSON.stringify(o);
+  run('globalThis').__bad = 'var $plugins = ' + JSON.stringify([
+    { name: 'TRP_SkitConfig', status: true, parameters: {
+      SkitActorSettings: js([js({ name: '__proto__', fileName: '__proto__' }), js({ name: 'constructor', fileName: 'ann' })]),
+      xPosition: js([js({ name: '__proto__', position: '1' })]),
+    } },
+    { name: 'TRP_Skit', status: true, parameters: {} },
+    { name: 'TRP_SkitExCostume', status: true, parameters: {
+      types: js([js({ name: '__proto__', costumes: js(['__proto__']) })]),
+      actorSetting: js([js({ fileName: '__proto__', defaultCostumes: '[]' })]),
+    } },
+    { name: 'LL_StandingPictureMV', status: true, parameters: { sPictures: js([js({ id: '__proto__', imageName: 'x' })]) } },
+  ]) + ';';
+  const proto = run(`(() => { const c = skitConfig(__bad);
+    return [c.files, c.names, c.x, c.types, c.typeOf, c.defaults].every(t => Object.getPrototypeOf(t) === Object.prototype); })()`);
+  assert.equal(proto, true);
+  assert.equal(run('llConfig(__bad)'), null);
+  assert.equal(run(`(() => { const s = llState(); llApply(s, '\\\\F[__proto__]'); return llPictures({ pics: {} }, s).length; })()`), 0);
+  assert.deepEqual(clean(), []);
+});
