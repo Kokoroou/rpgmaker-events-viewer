@@ -59,3 +59,41 @@ test('a game whose author broke the lines is left alone', () => {
   run('globalThis').__m = say('', 'Roses are red', 'violets are blue');
   assert.equal(plain(run('sceneTimeline(__m)'))[0].msg.text, 'Roses are red\nviolets are blue');
 });
+
+// A game whose translation was word-wrapped at a column (39 here): no cut punctuation.
+const wrapped = [];
+for (let i = 0; i < 25; i++) {
+  wrapped.push(...say('', 'The quick brown fox jumps over the lazy\ndog and then keeps on running until it',
+    'reaches the far side of the quiet old\nforest.'));
+}
+
+test('lines wrapped word by word at a column are joined; the author\'s breaks stay', () => {
+  const run = setup(wrapped);
+  assert.equal(run('translatedWraps()'), true);
+  const msg = (...lines) => {
+    run('globalThis').__m = say('', ...lines);
+    return plain(run('sceneTimeline(__m)'))[0].msg;
+  };
+  const a = msg('The river was wide and cold, and nobody\nwanted to be the first to cross it, but', 'then came the others.');
+  assert.equal(a.text, 'The river was wide and cold, and nobody wanted to be the first to cross it, but then came the others.');
+  assert.equal(a.flow, true);
+  assert.equal(msg('We walked all the way back to old Stone\nBridge before dark.').text, 'We walked all the way back to old Stone Bridge before dark.');
+  assert.equal(msg('Shopping list\nApples\nPears').text, 'Shopping list\nApples\nPears');
+  assert.equal(msg('Wait.\nWhat was that?').text, 'Wait.\nWhat was that?');
+  // An ellipsis that opens a wrapped line is a word of its own, not punctuation cut off.
+  assert.equal(msg('He looked at me for a while and said\n...nothing at all.').text, 'He looked at me for a while and said ...nothing at all.');
+});
+
+test('a few lines opening with an ellipsis do not hide the word wrap column', () => {
+  const list = [];
+  for (let i = 0; i < 40; i++) list.push(...wrapped);
+  for (let i = 0; i < 25; i++) list.push(...say('', '...Well, I would rather not talk about\n...that, if you do not mind me saying so.'));
+  const run = setup(list);
+  assert.equal(run('translatedInfo().column'), 39);
+});
+
+test('lines broken where the sense does are no column wrap', () => {
+  const list = [];
+  for (let i = 0; i < 30; i++) list.push(...say('', 'Good morning to you,', 'did you sleep at all last night?', 'Yes.'));
+  assert.equal(setup(list)('translatedWraps()'), false);
+});
