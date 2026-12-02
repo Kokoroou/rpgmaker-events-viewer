@@ -65,13 +65,20 @@ function graphZoom(fit, phone) {
   return phone ? Math.max(z, READ_MIN_ZOOM) : z;
 }
 
+// UsableCarriageReturn (S.newlineCode, set at commit from js/plugins.js) lets a text write a
+// line break as "\n". "\n[1]" (actor name) and "\n<Name>" (name box) keep their meaning.
+function newlineCodes(str) {
+  if (typeof S === 'undefined' || !S.newlineCode) return str;
+  return str.replace(/(\\\\)|\\n(?!\[|[crl]?<)|\\N(?![A-Za-z\[<])/g, (m, escaped) => escaped || '\n');
+}
+
 // Some message plugins read HTML-like tags in the text (<br>, <b>, <i>, <font …>,
 // <WordWrap>). <br> becomes a line break, other tags are dropped and the common
 // entities decoded. "<3", "a < b" and a "\n<Name>" speaker tag are left alone. A line that opens
 // with a popup command (`_pum[0,0,1,1,Normal]` of the popup-message plugins) loses it: the
 // command is not text, only what follows is.
 function textTags(str) {
-  return String(str || '')
+  return newlineCodes(String(str || ''))
     .replace(/^_[a-z]+\[[^\]\n]*\][ \t　]*/gim, '')
     .replace(/(?<!\\[A-Za-z]*)<br\s*\/?>/gi, '\n')
     .replace(/(?<!\\[A-Za-z]*)<\/?[A-Za-z][\w:-]*(?:\s[^<>]*)?\/?>/g, '')
