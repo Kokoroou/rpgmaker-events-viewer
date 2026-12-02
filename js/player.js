@@ -125,6 +125,7 @@ const Player = {
     const cont = !!opts.cont && !this.el.root.hidden;
     const auto = cont && this.auto;
     this.stop(cont);
+    holdGraph(true);   // the page behind is laid out once the player closes (graph.js)
     this.list = entry.list;
     this.steps = sceneTimeline(entry.list, playerCommon, { mapId: entry.mapId, evId: entry.evId });
     this.missing = new Set();
@@ -165,6 +166,7 @@ const Player = {
     this.el.root.hidden = true;
     this.el.root.classList.remove('pl-ov', 'pl-idle', 'pl-full');
     document.body.classList.remove('pl-open');
+    holdGraph(false);
     if (this.lastFocus && this.lastFocus.focus) this.lastFocus.focus();
     if (typeof Feedback !== 'undefined') Feedback.noteUse();   // a main feature used (js/feedback.js)
   },

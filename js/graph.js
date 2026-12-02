@@ -183,6 +183,16 @@ function nodeTypeStyle(type, colors, shape) {
 
 /* ── Render graph ────────────────────────────────────── */
 let renderSeq = 0;   // a newer render (or cancelRender) makes a pending one stop
+// While the scene player covers the page (holdGraph), nothing is laid out: dagre runs
+// synchronously for seconds on a big page and would freeze the player's first lines (and
+// those of every next scene). The latest render waits in heldRender until the player closes.
+let graphHeld = false, heldRender = null;
+
+function holdGraph(on) {
+  graphHeld = on;
+  const run = !on && heldRender;
+  if (run) { heldRender = null; run(); }
+}
 
 function showLayoutNotice(text) {
   const el = document.getElementById('layout-notice');
@@ -198,6 +208,7 @@ function hideLayoutNotice() {
 // Drops a render that is still waiting for its layout (the page went empty or changed).
 function cancelRender() {
   renderSeq++;
+  heldRender = null;
   hideLayoutNotice();
 }
 
@@ -213,12 +224,16 @@ function renderGraph(nodes, edges) {
 
   const plan = layoutPlan(nodes.length);
   cy.elements().remove();
+  heldRender = null;
+  const hold = () => { heldRender = () => renderGraph(nodes, edges); };
+  if (graphHeld) { hold(); return; }
   if (!plan.defer) { drawGraph(nodes, edges, plan); return; }
 
   // Big page: show the notice, let the browser paint it, then lay out.
   showLayoutNotice(`Laying out ${nodes.length} nodes…`);
   requestAnimationFrame(() => setTimeout(() => {
     if (seq !== renderSeq) return;   // the user already moved on
+    if (graphHeld) { hold(); hideLayoutNotice(); return; }   // the player opened meanwhile
     drawGraph(nodes, edges, plan);
     hideLayoutNotice();
   }, 0));
