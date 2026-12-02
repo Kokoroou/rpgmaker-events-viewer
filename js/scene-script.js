@@ -143,7 +143,7 @@ function cloneSceneState(st) {
     pics: clonePics(st.pics), bgm: st.bgm, bgs: st.bgs, savedBgm: st.savedBgm, fade: st.fade, ran: st.ran, look: st.look,
     sw: Object.assign({}, st.sw), vars: Object.assign({}, st.vars), ne: Object.assign({}, st.ne),
     actors: cloneActors(st.actors), party: st.party && st.party.slice(),
-    picVar: st.picVar, target: st.target, dname: st.dname, skit: st.skit && skitClone(st.skit),
+    picVar: st.picVar, target: st.target, dname: st.dname, skit: st.skit && skitClone(st.skit), live2d: st.live2d,
   };
 }
 
@@ -666,7 +666,7 @@ function sceneNext(st, getCommon, plain) {
     const out = plain ? { msg, choices, pics: st.pics } : {
       msg, choices, sounds, anim: anim.length ? anim : null,
       pics: scenePicsOf(st), bgm: st.bgm, bgs: st.bgs, fade: st.fade,
-      state: cloneSceneState(st),
+      state: cloneSceneState(st), live2d: !!st.live2d,
     };
     if (msg || choices) for (const id in st.pics) if (st.pics[id].popup) st.pics[id].shown = true;
     return out;
@@ -786,7 +786,7 @@ function sceneNext(st, getCommon, plain) {
         if (st.skit && skitIsCommand(p[0])) {
           skitCommand(st.skit, skitConfigOf(), String(p[0]).trim().split(/\s+/).slice(1));
           changed = picsMoved = true;
-        } else scenePluginCommand(st, p[0]);
+        } else { if (/^Live2d/i.test(String(p[0]).trim())) st.live2d = true; scenePluginCommand(st, p[0]); }
         break;
       case 129: {   // Change Party Member: [actorId, 0 add / 1 remove, initialize]
         const party = sceneParty(st).filter(id => id !== p[0]);

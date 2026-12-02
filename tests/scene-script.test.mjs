@@ -416,3 +416,9 @@ test('a message with no text stays a step (a wait for a click) with an empty tex
   assert.deepEqual(steps.map(s => [s.msg.text, s.msg.name, s.msg.face]), [['', '', ''], ['', '', '']]);
   assert.equal(steps[1].pics[1].name, 'map2');
 });
+
+test('Live2D plugin commands mark the steps: the player says those characters are not drawn', () => {
+  const { timeline } = setup();
+  const steps = timeline([...say(['Before']), c(356, 0, ['Live2d model show FR 1']), ...say(['After']), c(0, 0)]);
+  assert.deepEqual(steps.map(s => s.live2d), [false, true]);
+});
