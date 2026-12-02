@@ -27,6 +27,8 @@ const S = {
   skit:             null,       // TRP_Skit portrait settings from js/plugins.js (skit.js)
   troops:           null,       // MV / MZ: per troop its battle event pages' lists (Troops.json, scenes.js)
   menuCommons:      null,       // common events a menu plugin runs in a menu screen, from js/plugins.js (scenes.js)
+  tachie:           false,      // Saba_Tachie is enabled: its conversations are scenes (scenes.js)
+  msgRows:          0,          // lines of the game's message window, from js/plugins.js (0 = the engine's 4)
   spine:            null,       // PictureSpine's skeleton files, from js/plugins.js (spine.js)
   loc:              null,       // plugin text keys → text, from the game's loc/ files (loc.js)
   save:             null,       // an open save file (save.js): switches, variables, self switches, actors, party (memory only)

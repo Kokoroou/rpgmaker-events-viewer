@@ -262,6 +262,8 @@ async function loadFiles(files, id, guard, name) {
     S.msgPopup = null;      // MessageWindowPopup's balloon messages (popup.js)
     S.galvPop = null;       // GALV_MessageStyles' \pop[…] balloons (popup.js)
     S.menuCommons = null;   // common events a menu plugin runs in a menu screen (scenes.js)
+    S.tachie = false;       // Saba_Tachie's conversations are scenes (scenes.js)
+    S.msgRows = 0;          // lines of the message window (messageRows, scenes.js)
     S.troops = null;        // battle events: they tell which switches only mean "in battle"
     if (!engine && !lcf) Media.text('data/Troops.json').then(t => { if (t && id === current) S.troops = troopLists(t); });
     Media.text('js/plugins.js').then(t => {
@@ -280,6 +282,11 @@ async function loadFiles(files, id, guard, name) {
       if (t.indexOf('MessageWindowPopup') >= 0) S.msgPopup = popupConfig(t);
       if (/galv_messagestyles/i.test(t)) S.galvPop = galvConfig(t);
       if (t.indexOf('MenuCommonEvent') >= 0) S.menuCommons = menuCommonIds(t);
+      S.msgRows = messageRows(t);
+      if (tachieEnabled(t)) {
+        S.tachie = true;
+        if (typeof renderSidebar === 'function') renderSidebar();   // more scenes now
+      }
       if (t.indexOf('TRP_Skit') < 0) return;
       const cfg = skitConfig(t);
       if (!cfg) return;

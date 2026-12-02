@@ -236,6 +236,7 @@ const Player = {
     if (!this.steps.length) n.push('Nothing to play: no messages or pictures in this scene.');
     else if (!Media.root) n.push('Pictures and sound need the game folder (open it instead of data/).');
     else if (this.steps.some(s => s.live2d)) n.push('Live2D characters are not drawn.');
+    else if (this.steps.some(s => s.standee)) n.push('Tachie stand pictures are not drawn.');
     else if (this.missing.size) n.push(`${this.missing.size} file${this.missing.size > 1 ? 's' : ''} not found`);
     this.el.note.textContent = n.join(' ');
     this.el.note.title = [...this.missing].join('\n');
