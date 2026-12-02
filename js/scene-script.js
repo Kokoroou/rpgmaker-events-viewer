@@ -37,6 +37,7 @@ const SCENE_LOOKAHEAD_BUDGET = 400000;  // commands tried ahead per timeline: th
 const SCENE_POPUP_X = 800;             // a picture shown at or beyond this x and moved in is a one-message popup
 const SCENE_POPUP_SLIDE = 100;         // … and moved in by at least this much (a panel that only settles in place stays)
 const SCENE_MAX_FRAMES = 240;           // animation frames kept per step
+const SCENE_LABEL_HABIT = 20;           // messages opening with "Name:" that make it the game's way to name speakers
 
 // ctx: { mapId, evId } of a map event page (its self switches), or nothing.
 function sceneState(list, ctx) {
@@ -905,38 +906,108 @@ function sceneText(str, st) {
 // Message lines → text. A line that ends in a space was wrapped by a tool (a translation
 // patch, a word-wrap script) for a narrower window: it is joined to the next one so the
 // player's window wraps the text itself. Any other line end is the author's own break,
-// and so is one after a sentence end or a speaker header ("【Name】" padded with spaces),
-// which a wrapping tool does not leave at the end of a line.
+// and so is one after a sentence end or a speaker header ("【Name】" padded with spaces,
+// a first line "Name:"), which a wrapping tool does not leave at the end of a line.
+function sceneWrapped(line, i) {
+  return /[ \t]$/.test(line) && !/[.!?…。！？」』】)）~～♥♡★☆"”'’][ \t]*$/.test(line) &&
+    !(i === 0 && sceneLabel(line));
+}
 function sceneJoinLines(lines) {
-  const wrapped = l => /[ \t]$/.test(l) && !/[.!?…。！？」』】)）~～♥♡★☆"”'’][ \t]*$/.test(l);
-  return lines.reduce((out, l, i) => i === 0 ? l : out + (wrapped(lines[i - 1]) ? '' : '\n') + l, '');
+  return lines.reduce((out, l, i) => i === 0 ? l : out + (sceneWrapped(lines[i - 1], i - 1) ? '' : '\n') + l, '');
+}
+
+function sceneHeaderKey(l) {
+  return String(l).replace(/\\[Cc]\[\d+\]/g, '').trim();
+}
+
+// A line that is only "Name:" (colour codes and \N[n] allowed, control codes after the
+// colon, a plugin's \m[5], do not matter): the name with its codes, else ''.
+function sceneLabel(line) {
+  const m = String(line).match(/^[ \t]*([^:：\n]+?)[:：](?:[ \t]|\\[A-Za-z]+\[[^\]\n]*\]|\\[.|!<>^{}$])*$/);
+  if (!m) return '';
+  const bare = sceneHeaderKey(m[1]).replace(/\\[Nn]\[\d+\]/g, 'N');
+  return bare && bare.length <= 30 && !/^[\d\s]+$/.test(bare) && !/[.!…。,，、;；"“”「」『』【】()<>\[\]\\]/.test(bare) ? m[1] : '';
+}
+
+function sceneIsActor(name) {
+  return !!name && typeof S !== 'undefined' && !!S.actors && S.actors.indexOf(name) > 0;
+}
+
+// A name that says so itself: in a colour of its own, or an actor (\N[n], an actor's name).
+function sceneStrongLabel(label) {
+  const key = sceneHeaderKey(label);
+  return /^[ \t]*\\[Cc]\[0*[1-9]\d*\]/.test(label) || /\\[Nn]\[\d+\]/.test(key) || sceneIsActor(key);
+}
+
+// How the game writes its speakers, read from all its common events: the labels that open
+// two or more messages there, and whether that is its habit (SCENE_LABEL_HABIT messages
+// with a repeated or strong label). Cached per game.
+const LABEL_CACHE = new WeakMap();
+function sceneGameLabels() {
+  const commons = typeof S !== 'undefined' && S.commonEvents;
+  if (!commons) return null;
+  let out = LABEL_CACHE.get(commons);
+  if (out) return out;
+  const count = new Map();
+  for (const ev of commons) {
+    const list = (ev && ev.list) || [];
+    for (let i = 0; i + 2 < list.length; i++) {
+      if (list[i].code !== 101 || list[i + 1].code !== 401 || list[i + 2].code !== 401) continue;
+      const label = sceneLabel(list[i + 1].parameters[0] ?? '');
+      if (!label) continue;
+      const k = sceneHeaderKey(label), e = count.get(k) || { n: 0, strong: sceneStrongLabel(label) };
+      e.n++;
+      count.set(k, e);
+    }
+  }
+  out = { repeated: new Set(), habit: false };
+  let uses = 0;
+  for (const [k, e] of count) {
+    if (e.n >= 2) out.repeated.add(k);
+    if (e.n >= 2 || e.strong) uses += e.n;
+  }
+  out.habit = uses >= SCENE_LABEL_HABIT;
+  LABEL_CACHE.set(commons, out);
+  return out;
+}
+
+// Is the "Name:" that opens a message a speaker, and not a heading of the text ("Note:")?
+// Yes with a face, a strong label, or one that opens two or more messages of the list or of
+// the common events. In a game with that habit, so is a name seen once, written like one
+// (up to four words, none starting in lower case).
+function sceneIsSpeaker(label, face, speakers) {
+  const key = sceneHeaderKey(label);
+  if (face || sceneStrongLabel(label) || (speakers && speakers.has(key + ':'))) return true;
+  const game = sceneGameLabels();
+  if (!game) return false;
+  const words = key.split(/\s+/);
+  return game.repeated.has(key) || game.habit && words.length <= 4 && !words.some(w => /^[a-z]/.test(w));
 }
 
 // First lines that are a speaker written as a plain first line of a message: the same
 // short line (no sentence punctuation) opens two or more messages of the list that have
-// more lines under it. Cached per list.
+// more lines under it. "Name:" labels that do are kept with their colon. Cached per list.
 const SPEAKER_CACHE = new WeakMap();
-function sceneHeaderKey(l) {
-  return String(l).replace(/\\[Cc]\[\d+\]/g, '').trim();
-}
 function sceneSpeakers(list) {
   let set = SPEAKER_CACHE.get(list);
   if (set) return set;
   const count = new Map();
   for (let i = 0; i + 2 < list.length; i++) {
     if (list[i].code !== 101 || list[i + 1].code !== 401 || list[i + 2].code !== 401) continue;
-    const k = sceneHeaderKey(list[i + 1].parameters[0] ?? '');
+    const line = String(list[i + 1].parameters[0] ?? ''), label = sceneLabel(line);
+    const k = label ? sceneHeaderKey(label) + ':' : sceneHeaderKey(line);
     if (k) count.set(k, (count.get(k) || 0) + 1);
   }
   set = new Set();
   for (const [k, n] of count) {
-    if (n >= 2 && k.length <= 30 && !/[.!?…。！？,，、:：;；"”」』)）~～♥♡\\]/.test(k)) set.add(k);
+    if (n >= 2 && (sceneLabel(k) || k.length <= 30 && !/[.!?…。！？,，、:：;；"”」』)）~～♥♡\\]/.test(k))) set.add(k);
   }
   SPEAKER_CACHE.set(list, set);
   return set;
 }
 
 // Show Text (101): [faceName, faceIndex, background, position, speakerName (MZ)].
+// flow: some lines were joined, so the window is there to wrap the text (Player.fitText).
 function sceneMessage(p, lines, st, speakers) {
   let raw = sceneJoinLines(lines), name = p[4] || '';
   if (typeof locText === 'function') raw = locText(raw);   // plugin text keys first: the text may name the speaker
@@ -945,17 +1016,18 @@ function sceneMessage(p, lines, st, speakers) {
   // A speaker written as a header, 【Name】 first, goes to the name box like the others.
   const head = !name && raw.match(/^((?:[ \t]|\\[A-Za-z]+\[[0-9]*\]|\\[.|!<>^{}$])*)【([^】\n]{1,40})】(?:\\C\[0\]|[ \t])*\n?[ \t]*/);
   if (head) { name = head[2]; raw = raw.slice(head[0].length); }
-  // A first line that is only "Name:" (a short name, a colon) with the text on the lines
-  // below, in a message that shows a face, is the speaker too (a translation's own header);
-  // control codes after the colon (a plugin's \m[5]\z[012]) do not stop it.
-  const colon = !name && p[0] && raw.match(/^[ \t]*([A-Za-zÀ-ɏ][A-Za-zÀ-ɏ'’. -]{0,23}?)[ \t]*[:：](?:[ \t]|\\[A-Za-z]+\[[^\]\n]*\]|\\[.|!<>^{}$])*\n(?=[ \t]*\S)/);
-  if (colon) { name = colon[1]; raw = raw.slice(colon[0].length); }
+  // A first line that is only "Name:" with the text on the lines below is the speaker too
+  // (a translation's own header), when something says it is a name (sceneIsSpeaker).
+  const br = raw.indexOf('\n'), label = !name && br > 0 ? sceneLabel(raw.slice(0, br)) : '';
+  if (label && /\S/.test(raw.slice(br)) && sceneIsSpeaker(label, p[0], speakers) && sceneText(label, st).trim()) {
+    name = label;
+    raw = raw.slice(br + 1);
+  }
   // A speaker alone on the first line: a (coloured) \N[n], a name that opens several
   // messages of the list, or an actor's name.
   if (!name && !head && !tag && lines.length > 1) {
     const first = String(lines[0]), key = sceneHeaderKey(first);
-    const actor = key && typeof S !== 'undefined' && S.actors && S.actors.indexOf(key) > 0;
-    if (/^(?:\\[Cc]\[\d+\])*\\[Nn]\[\d+\](?:\\[Cc]\[\d+\])*[ \t]*$/.test(first) || (speakers && speakers.has(key)) || actor) {
+    if (/^(?:\\[Cc]\[\d+\])*\\[Nn]\[\d+\](?:\\[Cc]\[\d+\])*[ \t]*$/.test(first) || (speakers && speakers.has(key)) || sceneIsActor(key)) {
       name = first;
       raw = sceneJoinLines(lines.slice(1));
       if (typeof locText === 'function') raw = locText(raw);
@@ -966,6 +1038,7 @@ function sceneMessage(p, lines, st, speakers) {
     background: p[2] || 0, position: p[3] == null ? 2 : p[3],
     name: sceneText(name, st).trim(),
     text: sceneText(raw, st).replace(/^\s*\n/, ''),
+    flow: lines.some((l, i) => i < lines.length - 1 && sceneWrapped(l, i)),
   };
 }
 
