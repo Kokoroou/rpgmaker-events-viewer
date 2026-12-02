@@ -496,3 +496,39 @@ test('plugin control codes after the "Name:" colon do not stop the speaker being
     ['Ann', 'Hello there.\nSecond.'], ['Ann', 'Again.'],
     ['', 'Ann: but more\nStays text.']]);
 });
+
+test('a "Name:" first line without a face is the speaker when the name says so or opens two messages', () => {
+  const { timeline } = setup();
+  const steps = timeline([
+    ...say(['\\C[8]\\N[1]:\\C[0]', 'Coloured actor.']), ...say(['\\N[1]\'s Cousin: ', 'An actor in the name.']),
+    ...say(['\\C[5]Oracle:\\C[0]', 'A colour of her own.']), ...say(['Harold:', 'An actor\'s name.']),
+    ...say(['Guard:', 'Halt.']), ...say(['Guard:', 'Who goes there?']),
+    ...say(['Note:', 'A heading stays text.']), ...say(['Guard:']), c(0, 0)]);
+  assert.deepEqual(steps.map(s => [s.msg.name, s.msg.text]), [
+    ['Harold', 'Coloured actor.'], ['Harold\'s Cousin', 'An actor in the name.'],
+    ['Oracle', 'A colour of her own.'], ['Harold', 'An actor\'s name.'],
+    ['Guard', 'Halt.'], ['Guard', 'Who goes there?'],
+    ['', 'Note:\nA heading stays text.'], ['', 'Guard:']]);
+});
+
+test('in a game whose common events name speakers as "Name:", a name seen once is one too', () => {
+  const { run, timeline } = setup();
+  const habit = [];
+  for (let i = 0; i < 20; i++) habit.push(...say(['\\N[1]:', 'Line.']));
+  habit.push(...say(['Baker:', 'Bread.']), ...say(['Baker:', 'More bread.']), ...say(['a pair:', 'Seen twice.']), ...say(['a pair:', 'Again.']));
+  run(`S.commonEvents = [{ id: 1, name: 'talk', list: ${JSON.stringify(habit)} }]`);
+  const steps = timeline([
+    ...say(['Old Sailor:', 'Ahoy.']), ...say(['Baker:', 'Fresh.']), ...say(['???:', 'Who?']),
+    ...say(['You have one thing:', 'Text.']), c(0, 0)]);
+  assert.deepEqual(steps.map(s => s.msg.name), ['Old Sailor', 'Baker', '???', '']);
+});
+
+test('a message with lines a tool wrapped is marked: the window wraps it instead of shrinking it', () => {
+  const { timeline } = setup();
+  const steps = timeline([
+    ...say(['A long line cut by a tool ', 'and its end.']), ...say(['Two lines', 'of the author.']),
+    ...say(['\\C[8]\\N[1]:\\C[0] ', 'One line under a name.']), c(0, 0)]);
+  assert.deepEqual(steps.map(s => [s.msg.flow, s.msg.name, s.msg.text]), [
+    [true, '', 'A long line cut by a tool and its end.'], [false, '', 'Two lines\nof the author.'],
+    [false, 'Harold', 'One line under a name.']]);
+});
