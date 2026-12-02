@@ -75,14 +75,13 @@ function sceneStartValues() {
 
 function sceneFromStart(st) {
   const v = sceneStartValues();
-  Object.assign(st.sw, v.sw);
   Object.assign(st.vars, v.vars);
 }
 
 /* ── Stand-up layers a scene leaves to the game ──
    A layered stand-up (body, outfit, face, hat …) is drawn by a common event that the
    map events call before the scene; a scene that only shows the upper layers has no
-   body when played on its own. The first common event without messages that shows 3+
+   body when played on its own. The first common event (its messages dropped) that shows 3+
    different files on one picture number below the scene's own pictures runs first,
    with the starting values above (the outfit the game starts with). */
 function sceneBaseLayer(st, list) {
@@ -91,12 +90,12 @@ function sceneBaseLayer(st, list) {
   if (!own.length) return;
   const low = Math.min(...own);
   const found = S.commonEvents.find(e => {
-    if (e.list.some(c => c.code === 101 || c.code === 102 || c.code === 105)) return false;
+    if (e.list.some(c => c.code === 102)) return false;
     const names = {};
     for (const c of e.list) if (c.code === 231 && c.parameters && c.parameters[1] && +c.parameters[0] < low) (names[c.parameters[0]] = names[c.parameters[0]] || new Set()).add(c.parameters[1]);
     return Object.keys(names).some(k => names[k].size >= 3);
   });
-  if (found) st.frames.push(sceneFrame(found.list));
+  if (found) st.frames.push(sceneFrame(found.list.filter(c => c.code !== 101 && c.code !== 401 && c.code !== 105 && c.code !== 405)));
 }
 
 // With a save file open (save.js, S.save) every switch and variable is known from the
@@ -607,8 +606,8 @@ function sceneMessage(p, lines, st) {
   const tag = raw.match(/\\n[cr]?<([^>]*)>/i);
   if (tag) { if (!name) name = tag[1]; raw = raw.replace(tag[0], '').replace(/^[ 	]+/, ''); }
   // A speaker written as a header, 【Name】 first, goes to the name box like the others.
-  const head = !name && raw.match(/^[ \t]*【([^】\n]{1,40})】[ \t]*\n?[ \t]*/);
-  if (head) { name = head[1]; raw = raw.slice(head[0].length); }
+  const head = !name && raw.match(/^((?:[ \t]|\\[A-Za-z]+\[[0-9]*\]|\\[.|!<>^{}$])*)【([^】\n]{1,40})】(?:\\C\[0\]|[ \t])*\n?[ \t]*/);
+  if (head) { name = head[2]; raw = raw.slice(head[0].length); }
   return {
     face: p[0] || '', faceIndex: p[1] || 0,
     background: p[2] || 0, position: p[3] == null ? 2 : p[3],
