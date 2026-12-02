@@ -259,6 +259,8 @@ async function loadFiles(files, id, guard, name) {
     S.newlineCode = false;   // "\n" in a text is a line break (UsableCarriageReturn)
     S.spine = null;         // PictureSpine's skeleton files (spine.js)
     S.menuCommons = null;   // common events a menu plugin runs in a menu screen (scenes.js)
+    S.troops = null;        // battle events: they tell which switches only mean "in battle"
+    if (!engine && !lcf) Media.text('data/Troops.json').then(t => { if (t && id === current) S.troops = troopLists(t); });
     Media.text('js/plugins.js').then(t => {
       if (id !== current || !t) return;
       // LL_StandingPictureMV: pictures named by control codes in the messages.
