@@ -120,6 +120,32 @@
 .about-list strong { color: var(--t); font-weight: 600; }
 .about-more { margin-top: 12px; font-size: 14px; color: var(--t2); }
 
+.about-keys {
+  display: grid;
+  grid-template-columns: fit-content(55%) 1fr;
+  gap: 8px 14px;
+  align-items: baseline;
+  font-size: 14px;
+  color: var(--t2);
+}
+.about-keys dt { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px; color: var(--t3); }
+.about-keys .k-or { font-size: 12px; color: var(--t3); padding: 0 2px; }
+.about-keys .k-combo { display: inline-flex; align-items: baseline; gap: 2px; white-space: nowrap; color: var(--t2); }
+.about-keys dd { margin: 0; }
+.about-keys-title { margin: 14px 0 8px; font-size: 13px; font-weight: 600; color: var(--t); }
+.about-keys kbd {
+  display: inline-block;
+  min-width: 24px;
+  padding: 1px 6px;
+  font: 600 12px/1.6 var(--mono);
+  text-align: center;
+  color: var(--t);
+  background: var(--s2);
+  border: 1px solid var(--bd);
+  border-bottom-width: 2px;
+  border-radius: 4px;
+}
+
 .legend { display: flex; flex-wrap: wrap; gap: 6px; }
 .legend-item {
   display: inline-flex; align-items: center; gap: 6px;
