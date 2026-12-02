@@ -47,6 +47,7 @@ function sceneState(list, ctx) {
     picVar: false, target: null, dname: null, // PictureVariableSetting
     skit: skitConfigOf() ? skitState() : null,  // stand-up portraits (skit.js)
     ll: llConfigOf() ? llState() : null,        // LL_StandingPictureMV pictures (skit.js)
+    base: null,                                 // the base layer's list (sceneBaseLayer)
   };
   sceneFromSave(st, ctx);
   if (!(typeof S !== 'undefined' && S.save)) {
@@ -82,9 +83,10 @@ function sceneFromStart(st) {
 /* ── Stand-up layers a scene leaves to the game ──
    A layered stand-up (body, outfit, face, hat …) is drawn by a common event that the
    map events call before the scene; a scene that only shows the upper layers has no
-   body when played on its own. The first common event (its messages dropped) that shows 3+
-   different files on one picture number below the scene's own pictures runs first,
-   with the starting values above (the outfit the game starts with). */
+   body when played on its own. The first common event that shows 3+ different files on
+   one picture number below the scene's own pictures runs first, with the starting values
+   above (the outfit the game starts with). It only draws: its frames are QUIET, and so are
+   those of the events it calls (no messages or choices). */
 const SCENE_BASE_GAP = 10;   // picture numbers below the scene's own that a base layer may use
 function sceneBaseLayer(st, list) {
   if (typeof S === 'undefined' || !S.commonEvents) return;
@@ -101,7 +103,123 @@ function sceneBaseLayer(st, list) {
     for (const c of e.list) if (c.code === 231 && c.parameters && c.parameters[1] && +c.parameters[0] < low && +c.parameters[0] >= low - SCENE_BASE_GAP) (names[c.parameters[0]] = names[c.parameters[0]] || new Set()).add(c.parameters[1]);
     return Object.keys(names).some(k => names[k].size >= 3);
   });
-  if (found) st.frames.push(sceneFrame(found.list.filter(c => c.code !== 101 && c.code !== 401 && c.code !== 105 && c.code !== 405)));
+  if (!found) return;
+  st.base = found.list;
+  const common = id => (S.commonEvents.find(e => e && e.id === id) || {}).list;
+  const picks = list.some((c, i) => c.code === 111 && sceneAlternatives(found.list, list, i, c.indent || 0, common));
+  st.frames.push(Object.assign(sceneFrame(found.list, true), { picks }));
+}
+
+// Drops the values only assumed (sceneAssume), not set by a command.
+function sceneForgetGuesses(st) {
+  for (const k in st.guess) {
+    if (k[0] === 'v') delete st.vars[k.slice(1)];
+    else delete st.sw[k.startsWith('self:') ? k : k.slice(1)];
+  }
+  st.guess = {};
+  st.ne = {};
+}
+
+/* ── The base layer of one alternative ──
+   Branches in a row on different switches may pick WHO a scene is about (one per
+   opponent, each putting its picture on the same number), and the base layer checks the
+   same switches to draw that opponent's body under it. What the base layer guessed in its
+   first run is then forgotten, so it picks no opponent. Entering such a branch, what the
+   earlier ones did to switches and variables is undone (in the game only one of them
+   runs), the base layer runs again as in a new game with that switch ON (every switch
+   nothing set is OFF), and its pictures replace the ones it drew before (the scene's own
+   pictures stay). */
+
+// The Conditional Branches directly one after the other that list[at] is one of.
+function sceneSiblings(list, at, indent) {
+  const is = (i, code) => i >= 0 && i < list.length && list[i].code === code && (list[i].indent || 0) === indent;
+  let first = at;
+  while (is(first - 1, 412)) {
+    let i = first - 2;
+    while (i >= 0 && !is(i, 111)) i--;
+    if (i < 0) break;
+    first = i;
+  }
+  const out = [];
+  for (let i = first; is(i, 111);) {
+    out.push(i);
+    let j = i + 1;
+    while (j < list.length && !is(j, 412)) j++;
+    i = j + 1;
+  }
+  return out;
+}
+
+// Does the list, or a common event it calls, check switch id?
+function sceneChecksSwitch(list, id, getCommon, seen = new Set()) {
+  const script = new RegExp('\\$gameSwitches\\s*(?:\\.value\\(|\\._data\\[)\\s*' + id + '\\s*[)\\]]');
+  return list.some(c => {
+    const p = c.parameters || [];
+    if (c.code === 111) return (p[0] === 0 && p[1] === id) || (p[0] === 12 && script.test(String(p[1])));
+    if (c.code !== 117 || seen.has(p[0])) return false;
+    seen.add(p[0]);
+    const called = getCommon && getCommon(p[0]);
+    return !!called && sceneChecksSwitch(called, id, getCommon, seen);
+  });
+}
+
+// Is list[at] a "switch ON" branch that is one of several alternatives the base layer
+// tells apart? { id, own: the picture numbers it shows, others: the other switches }.
+function sceneAlternatives(base, list, at, indent, getCommon) {
+  const head = list[at].parameters;
+  if (head[0] !== 0 || head[2] !== 0) return null;
+  const shown = new Map();   // switch → the picture numbers its branch shows
+  for (const i of sceneSiblings(list, at, indent)) {
+    const p = list[i].parameters;
+    if (p[0] === 0 && p[2] === 0) shown.set(p[1], sceneBranchPics(list, i, indent));
+  }
+  const id = head[1], own = shown.get(id) || [];
+  const others = [...shown.keys()].filter(k => k !== id);
+  if (!others.some(k => shown.get(k).some(n => own.indexOf(n) >= 0))) return null;
+  return sceneChecksSwitch(base, id, getCommon) ? { id, own, others } : null;
+}
+
+// On entering the branch at f.list[at]; true when the base layer was redrawn.
+function sceneVariantBase(st, f, at, indent, getCommon) {
+  const list = f.list, ch = f.chain && f.chain[indent];
+  const alt = st.base && sceneAlternatives(st.base, list, at, indent, getCommon);
+  if (!alt) return false;
+  const { id, own, others } = alt;
+  if (ch && ch.at === at && ch.overlap) {   // an earlier alternative ran: as if it had not
+    st.sw = Object.assign({}, ch.sw, { [id]: true });
+    st.vars = Object.assign({}, ch.vars);
+    st.guess = Object.assign({}, ch.guess, { ['s' + id]: true });
+  }
+  // The checks the branch opens with hold when its lines play (a counter below a limit).
+  const opening = [];
+  for (let i = at + 1, d = indent + 1; i < list.length && list[i].code === 111 && (list[i].indent || 0) === d; i++, d++) {
+    if (list[i].parameters[0] <= 2) opening.push(list[i].parameters);
+  }
+  const draw = recount => {
+    const sub = cloneSceneState(st);
+    sceneForgetGuesses(sub);
+    for (const k of others) sub.sw[k] = false;
+    sub.sw[id] = true;
+    sub.offSw = true;
+    if (recount) for (const q of opening) if (q[0] === 1) delete sub.vars[q[1]];
+    for (const q of opening) if (sceneCondition(sub, q) === null) sceneAssume(sub, q, true);
+    sub.frames = [sceneFrame(st.base, true)];
+    sub.pics = {};
+    sub.ran = 0;
+    while (sceneNext(sub, getCommon));
+    return sub.pics;
+  };
+  // A counter the branch opens with may start at a value these lines never play with:
+  // another value that passes the check is tried, and kept when it draws more under them.
+  const under = pics => Object.keys(pics).filter(n => own.indexOf(+n) < 0).length;
+  let pics = draw(false);
+  if (opening.some(q => q[0] === 1)) {
+    const other = draw(true);
+    if (under(other) > under(pics)) pics = other;
+  }
+  for (const n in st.pics) if (st.pics[n].base && !pics[n]) delete st.pics[n];
+  for (const n in pics) if (!st.pics[n] || st.pics[n].base) st.pics[n] = pics[n];
+  return true;
 }
 
 // With a save file open (save.js, S.save) every switch and variable is known from the
@@ -120,8 +238,8 @@ function sceneFromSave(st, ctx) {
   }
 }
 
-function sceneFrame(list) {
-  return { list: list || [], i: 0, branch: {}, jumps: {} };
+function sceneFrame(list, quiet) {
+  return { list: list || [], i: 0, branch: {}, jumps: {}, quiet: !!quiet };
 }
 
 function clonePics(pics) {
@@ -148,7 +266,8 @@ function scenePicsOf(st) {
 function cloneSceneState(st) {
   return {
     frames: st.frames.map(f => ({ list: f.list, i: f.i, branch: Object.assign({}, f.branch), jumps: Object.assign({}, f.jumps),
-      chain: cloneChains(f.chain) })),
+      quiet: f.quiet, picks: f.picks, chain: cloneChains(f.chain) })),
+    base: st.base, offSw: st.offSw,
     pics: clonePics(st.pics), bgm: st.bgm, bgs: st.bgs, savedBgm: st.savedBgm, fade: st.fade, ran: st.ran, look: st.look,
     sw: Object.assign({}, st.sw), vars: Object.assign({}, st.vars), ne: Object.assign({}, st.ne), guess: Object.assign({}, st.guess),
     actors: cloneActors(st.actors), party: st.party && st.party.slice(),
@@ -419,46 +538,50 @@ function sceneJsNative(e, neg) {
   return null;
 }
 
-// A value in a condition, null while unknown.
-function sceneJsValueOf(st, a) {
+// A value in a condition, null while unknown (off: an unknown switch is OFF).
+function sceneJsValueOf(st, a, off) {
   if (a.lit !== undefined) return a.lit;
   if (a.v !== undefined) return a.v in st.vars ? st.vars[a.v] : null;
-  if (a.sw !== undefined) return a.sw in st.sw ? st.sw[a.sw] : null;
+  if (a.sw !== undefined) return a.sw in st.sw ? st.sw[a.sw] : off ? false : null;
   if (a.pic !== undefined) return !!st.pics[a.pic];
   return null;
 }
 
 // true / false, or null when it depends on a value not known yet.
-function sceneJsEval(st, e) {
+function sceneJsEval(st, e, off) {
   if (e.or || e.and) {
     const any = !!e.or;
     let unknown = false;
     for (const x of e.or || e.and) {
-      const r = sceneJsEval(st, x);
+      const r = sceneJsEval(st, x, off);
       if (r === null) unknown = true;
       else if (r === any) return any;
     }
     return unknown ? null : !any;
   }
-  if (e.not) { const r = sceneJsEval(st, e.not); return r === null ? null : !r; }
+  if (e.not) { const r = sceneJsEval(st, e.not, off); return r === null ? null : !r; }
   if (e.cmp !== undefined) {
-    const a = sceneJsValueOf(st, e.left), b = sceneJsValueOf(st, e.rhs);
+    const a = sceneJsValueOf(st, e.left, off), b = sceneJsValueOf(st, e.rhs, off);
     if (a === null || b === null) return null;
     const eq = e.loose ? a == b : a === b;
     return [eq, a >= b, a <= b, a > b, a < b, !eq][e.cmp];
   }
-  const r = sceneJsValueOf(st, e);
+  const r = sceneJsValueOf(st, e, off);
   return r === null ? null : !!r;
 }
 
 // Script condition (111 [12, script]): true / false, Conditional Branch params for one
-// unknown check, or true when it cannot be read (like before).
+// unknown check, or true when it cannot be read (like before). In a base layer redrawn
+// for one alternative (st.offSw), an unknown switch in a compound condition is OFF.
 function sceneScriptCondition(st, src) {
   const e = sceneJsParse(src);
   if (!e) return true;
   const r = sceneJsEval(st, e);
   if (r !== null) return r;
-  return sceneJsNative(e) || true;
+  const one = sceneJsNative(e);
+  if (one) return one;
+  const off = st.offSw ? sceneJsEval(st, e, true) : null;
+  return off === null ? true : off;
 }
 
 // One script value: a literal, a variable or a switch (undefined: unknown or unreadable).
@@ -736,7 +859,10 @@ function sceneBranchPics(list, at, indent) {
 function sceneAlternative(st, f, at, indent) {
   const all = f.chain || (f.chain = {});
   let ch = all[indent];
-  if (!ch || ch.end !== at) ch = all[indent] = { pics: clonePics(st.pics), touched: new Set(), end: -1 };
+  if (!ch || ch.end !== at) {
+    ch = all[indent] = { pics: clonePics(st.pics), sw: Object.assign({}, st.sw), vars: Object.assign({}, st.vars),
+      guess: Object.assign({}, st.guess), touched: new Set(), end: -1 };
+  }
   ch.at = at;
   ch.ids = sceneBranchPics(f.list, at, indent);
   ch.overlap = ch.ids.some(id => ch.touched.has(id));
@@ -805,7 +931,11 @@ function sceneNext(st, getCommon, plain) {
 
   while (st.frames.length) {
     const f = st.frames[st.frames.length - 1];
-    if (f.i >= f.list.length) { st.frames.pop(); continue; }
+    if (f.i >= f.list.length) {
+      st.frames.pop();
+      if (f.picks) sceneForgetGuesses(st);   // the base layer must not pick the alternative
+      continue;
+    }
     if (++st.ran > SCENE_MAX_COMMANDS) { st.frames = []; break; }
     const cmd = f.list[f.i], p = cmd.parameters || [], ind = cmd.indent || 0;
     f.i++;
@@ -813,6 +943,7 @@ function sceneNext(st, getCommon, plain) {
       case 101: {
         const lines = [];
         while (f.i < f.list.length && f.list[f.i].code === 401) lines.push(String(f.list[f.i++].parameters[0] ?? ''));
+        if (f.quiet) break;
         if (st.ll) llApply(st.ll, lines.join('\n'), n => st.vars[n]);
         const msg = sceneMessage(p, lines, st, sceneSpeakers(f.list));
         let choices = null;
@@ -822,22 +953,28 @@ function sceneNext(st, getCommon, plain) {
       case 105: {   // Scrolling text
         const lines = [];
         while (f.i < f.list.length && f.list[f.i].code === 405) lines.push(String(f.list[f.i++].parameters[0] ?? ''));
+        if (f.quiet) break;
         return step({ face: '', faceIndex: 0, background: 1, position: 1, name: '', text: sceneText(lines.join('\n'), st), scroll: true }, null);
       }
-      case 102: return step(null, choicesOf(cmd));
+      case 102:
+        if (f.quiet) { f.branch[ind] = p[2] >= 0 ? p[2] : 0; break; }
+        return step(null, choicesOf(cmd));
       case 402: if (f.branch[ind] !== p[0]) sceneSkipBranch(f, ind); break;
       case 403: sceneSkipBranch(f, ind); break;   // "When Cancel": never taken
       case 111: {
         const q = p[0] === 4 ? sceneActorCondition(st, p) : p[0] === 12 ? sceneScriptCondition(st, String(p[1] || '')) : p;
         let r = typeof q === 'boolean' ? q : sceneCondition(st, q);
         if (!plain && Array.isArray(q) && (r === null || st.guess[sceneGuessKey(q)])) sceneAlternative(st, f, f.i - 1, ind);
-        if (r === null) r = plain || st.look.left <= 0 ? sceneAssume(st, q, true) : sceneBestCondition(st, q, ind, getCommon);
+        if (r === null && st.offSw && q[0] === 0) r = sceneAssume(st, q, false);   // a base layer redrawn
+        else if (r === null) r = plain || st.look.left <= 0 ? sceneAssume(st, q, true) : sceneBestCondition(st, q, ind, getCommon);
         f.branch[ind] = r;
         const ch = f.chain && f.chain[ind];
         if (r && ch && ch.at === f.i - 1) {
           if (ch.overlap) st.pics = clonePics(ch.pics);
           for (const id of ch.ids) ch.touched.add(id);
         }
+        if (r && !plain && !f.quiet && p[0] === 0 && st.guess['s' + p[1]] &&
+            sceneVariantBase(st, f, f.i - 1, ind, getCommon)) changed = picsMoved = true;
         if (!r) sceneSkipBranch(f, ind);
         break;
       }
@@ -858,7 +995,7 @@ function sceneNext(st, getCommon, plain) {
       case 115: f.i = f.list.length; break;   // Exit Event Processing
       case 117: {
         const list = getCommon && getCommon(p[0]);
-        if (list && st.frames.length < SCENE_MAX_DEPTH) st.frames.push(sceneFrame(list));
+        if (list && st.frames.length < SCENE_MAX_DEPTH) st.frames.push(sceneFrame(list, f.quiet));
         break;
       }
       case 119: {
@@ -873,7 +1010,7 @@ function sceneNext(st, getCommon, plain) {
       case 231: {   // an empty name clears the picture, like the game
         const id = scenePicId(st, p[0]), name = scenePicName(st, p[1]);
         if (id === null) break;   // P_VARIABLE_VALID with the number's variable unknown
-        if (name) st.pics[id] = Object.assign({ name, dur: 0 }, scenePlace(p, st));
+        if (name) st.pics[id] = Object.assign({ name, dur: 0 }, scenePlace(p, st), f.quiet ? { base: true } : null);
         else delete st.pics[id];
         changed = picsMoved = true;
         break;
