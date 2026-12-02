@@ -52,6 +52,7 @@ function sceneState(list, ctx) {
     picVar: false, target: null, dname: null, // PictureVariableSetting
     skit: skitConfigOf() ? skitState() : null,  // stand-up portraits (skit.js)
     ll: llConfigOf() ? llState() : null,        // LL_StandingPictureMV pictures (skit.js)
+    popup: typeof popupConfigOf === 'function' && popupConfigOf() ? popupSeed(popupState(popupConfigOf()), list) : null,   // balloon messages (popup.js)
     base: null,                                 // the base layer's list (sceneBaseLayer)
     dispatched: false,                          // a dispatcher chose this scene (sceneFromCallers)
   };
@@ -621,6 +622,7 @@ function cloneSceneState(st) {
     actors: cloneActors(st.actors), party: st.party && st.party.slice(),
     blank: st.blank && clonePics(st.blank),
     picVar: st.picVar, target: st.target, dname: st.dname, skit: st.skit && skitClone(st.skit), ll: st.ll && llClone(st.ll), live2d: st.live2d,
+    popup: st.popup && popupClone(st.popup),
   };
 }
 
@@ -1353,8 +1355,11 @@ function sceneSpeakers(list) {
 // Show Text (101): [faceName, faceIndex, background, position, speakerName (MZ)].
 // flow: the window is there to wrap the text (lines were joined, or the game wraps them
 // itself), so a wide line does not shrink it (Player.fitText).
+// popup: a balloon around the lines (popup.js); it keeps the author's breaks.
 function sceneMessage(p, lines, st, speakers) {
-  let raw = sceneJoinLines(lines), name = p[4] || '';
+  const popup = st.popup ? popupOf(st.popup, popupConfigOf()) : null;
+  const join = popup ? l => l.join('\n') : sceneJoinLines;
+  let raw = join(lines), name = p[4] || '';
   if (typeof locText === 'function') raw = locText(raw);   // plugin text keys first: the text may name the speaker
   raw = sceneBare(raw).replace(/^(?:[ \t]*\n)+/, '');      // blank first lines say nothing about the speaker
   const tag = raw.match(/\\n[cr]?<([^>]*)>/i);
@@ -1375,7 +1380,7 @@ function sceneMessage(p, lines, st, speakers) {
     const first = String(lines[0]), key = sceneHeaderKey(first);
     if (/^(?:\\[Cc]\[\d+\])*\\[Nn]\[\d+\](?:\\[Cc]\[\d+\])*[ \t]*$/.test(first) || (speakers && speakers.has(key)) || sceneIsActor(key)) {
       name = first;
-      raw = sceneJoinLines(lines.slice(1));
+      raw = join(lines.slice(1));
       if (typeof locText === 'function') raw = locText(raw);
     }
   }
@@ -1392,10 +1397,11 @@ function sceneMessage(p, lines, st, speakers) {
     background: p[2] || 0, position: p[3] == null ? 2 : p[3],
     name: sceneName(sceneText(name, st).trim()),
     text: sceneText(raw, st).replace(/^\s*\n/, ''),
+    popup,
     // A word-wrap plugin of the game (S.autoWrap) wraps long lines there too.
-    flow: typeof S !== 'undefined' && !!S.autoWrap || (typeof translatedWraps === 'function' && translatedWraps()
+    flow: !popup && (typeof S !== 'undefined' && !!S.autoWrap || (typeof translatedWraps === 'function' && translatedWraps()
       ? translatedJoin(lines, !!sceneLabel(lines[0] ?? '')).joined
-      : lines.some((l, i) => i < lines.length - 1 && sceneWrapped(l, i))),
+      : lines.some((l, i) => i < lines.length - 1 && sceneWrapped(l, i)))),
   };
 }
 
@@ -1667,6 +1673,7 @@ function sceneNext(st, getCommon, plain) {
         break;
       }
       case 356:
+        if (st.popup && popupCommand(st.popup, p[0], id => st.vars[id])) break;
         if (sceneSpineCommand(st, p[0])) changed = picsMoved = true;
         else if (st.ll && /^LL_StandingPictureMV\s+processChar\s/i.test(String(p[0]).trim())) {
           llApply(st.ll, String(p[0]).trim().replace(/^\S+\s+\S+\s+/, ''), n => st.vars[n], true);

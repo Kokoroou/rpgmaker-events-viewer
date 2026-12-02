@@ -96,6 +96,14 @@ body.pl-open { overflow: hidden; }
 #pl-msg.pl-has-face { padding-left: 182px; }
 #pl-msg.pl-scroll { top: 0; bottom: 0; display: flex; align-items: center; justify-content: center; text-align: center; background: rgba(0,0,0,.55); }
 #pl-msg.pl-only-choices { height: 0; padding: 0; background: none; border: 0; }
+/* A balloon (popup.js): only as big as its lines, placed by Player.placePopup. */
+#pl-stage #pl-msg.pl-popup { right: auto; bottom: auto; width: max-content; max-width: calc(100% - 16px); transform: none; }
+#pl-stage #pl-msg.pl-popup.pl-has-face { padding-left: 118px !important; min-height: 116px; }
+.pl-popup #pl-face { left: 10px; top: 10px; transform: scale(.667); transform-origin: 0 0; }
+.pl-popup #pl-namebox { font-size: inherit; line-height: 1.5; padding: 0 10px; }
+.pl-popup #pl-choices { right: auto; left: 50%; transform: translateX(-50%); width: max-content; min-width: 0; max-width: none; }
+.pl-popup.pl-below #pl-choices { top: calc(100% + 8px); bottom: auto; }
+.pl-popup .pl-choice { font-size: inherit; }
 #pl-face { position: absolute; left: 18px; top: 18px; width: 144px; height: 144px; background-repeat: no-repeat; }
 #pl-face[hidden] { display: none; }
 #pl-namebox {
