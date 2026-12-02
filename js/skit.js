@@ -9,6 +9,13 @@
    skitConfig() reads the plugin parameters in js/plugins.js; the timeline keeps a SkitState
    and asks skitPictures() for the layers to show. Movements, shakes and fades are skipped. */
 
+// The value stored under key k of a settings or state table, or undefined. Keys come from the
+// game (plugin parameters, command text), so a name such as __proto__ or constructor must not
+// reach Object.prototype: only the table's own entries count.
+function skitOwn(o, k) { return o && Object.prototype.hasOwnProperty.call(o, k) ? o[k] : undefined; }
+// A name the tables may store: '__proto__' would replace a table's prototype instead.
+function skitKey(k) { return k !== undefined && k !== null && k !== '' && String(k) !== '__proto__'; }
+
 // A plugin parameter: strings that hold JSON (also nested) are parsed all the way down.
 function skitParam(v) {
   if (typeof v === 'string') { try { return skitParam(JSON.parse(v)); } catch { return v; } }
@@ -29,23 +36,23 @@ function skitConfig(text) {
   for (const a of skitParam(base.SkitActorSettings) || []) {
     if (!a || typeof a !== 'object') continue;
     const file = a.fileName || a.inputName || a.name;
-    if (!file) continue;
+    if (!skitKey(file)) continue;
     cfg.files[file] = { offsetY: +a.displayOffsetY || 0 };
-    for (const n of [a.name, a.inputName]) if (n) cfg.names[n] = file;
+    for (const n of [a.name, a.inputName]) if (skitKey(n)) cfg.names[n] = file;
   }
-  for (const p of skitParam(base.xPosition) || []) if (p && p.name) cfg.x[p.name] = +p.position;
+  for (const p of skitParam(base.xPosition) || []) if (p && skitKey(p.name)) cfg.x[p.name] = +p.position;
   cfg.defX = skitParam(base.defaultPositionX);
   if (cfg.defX === undefined || cfg.defX === '') cfg.defX = '中';
   const ex = on('TRP_SkitExCostume');
   if (ex) {
     for (const t of skitParam(ex.types) || []) {
-      if (!t || !t.name) continue;
+      if (!t || !skitKey(t.name)) continue;
       const costumes = (typeof t.costumes === 'string' ? skitParam(t.costumes) : t.costumes) || [];
       cfg.types[t.name] = { name: t.name, priority: +t.priority || 1, costumes };
-      for (const c of costumes) cfg.typeOf[c] = t.name;
+      for (const c of costumes) if (skitKey(c)) cfg.typeOf[c] = t.name;
     }
     for (const a of skitParam(ex.actorSetting) || []) {
-      if (!a || !a.fileName) continue;
+      if (!a || !skitKey(a.fileName)) continue;
       const arr = k => (typeof a[k] === 'string' ? skitParam(a[k]) : a[k]) || [];
       cfg.defaults[a.fileName] = arr('defaultCostumes');
       cfg.invalid[a.fileName] = arr('invalidPose');
@@ -71,21 +78,23 @@ const SKIT_HIDE = ['非表示', 'hide', 'フェードアウト', 'fadeout', 'ス
 function skitIsCommand(text) { return /^(スキット|skit)\s/i.test(String(text || '').trim()); }
 
 function skitFile(cfg, name) {
-  if (cfg.files[name]) return name;
-  return cfg.names[name] && cfg.files[cfg.names[name]] ? cfg.names[name] : null;
+  if (skitOwn(cfg.files, name)) return name;
+  const file = skitOwn(cfg.names, name);
+  return file !== undefined && skitOwn(cfg.files, file) ? file : null;
 }
 
 function skitPosition(cfg, arg) {
   if (arg === undefined || arg === '' || /^(default|def|d|デフォルト)$/i.test(arg)) arg = cfg.defX;
-  if (cfg.x[arg] !== undefined) return cfg.x[arg];
+  const x = skitOwn(cfg.x, arg);
+  if (x !== undefined) return x;
   return isNaN(arg) ? 2 : +arg;
 }
 
 // What stays of a costume list once one more is put on / taken off, as the plugin does it.
 function skitCostumeData(cfg, file, data, sub, arg) {
   const all = /^(all|全て)$/i.test(arg);
-  let type = cfg.typeOf[arg] ? cfg.types[cfg.typeOf[arg]] : null, name = arg;
-  if (!type && cfg.types[arg]) { type = cfg.types[arg]; name = ''; }
+  let type = skitOwn(cfg.typeOf, arg) !== undefined ? skitOwn(cfg.types, cfg.typeOf[arg]) || null : null, name = arg;
+  if (!type && skitOwn(cfg.types, arg)) { type = cfg.types[arg]; name = ''; }
   const drop = x => { const i = data.indexOf(x); if (i >= 0) data.splice(i, 1); };
   if (type) { drop('NONE_' + type.name); for (const c of type.costumes) drop(c); }
   else if (!all) drop(name);
@@ -101,7 +110,7 @@ function skitCostumeData(cfg, file, data, sub, arg) {
 function skitCommand(s, cfg, args) {
   const cmd = String(args[0] || '').toLowerCase();
   const actor = () => skitFile(cfg, args[1]);
-  const get = f => s.act[f] || (s.act[f] = { show: false, pos: 1, pose: 'normal', exp: cfg.defExp ? 'default' : '' });
+  const get = f => skitOwn(s.act, f) || (s.act[f] = { show: false, pos: 1, pose: 'normal', exp: cfg.defExp ? 'default' : '' });
   if (SKIT_SHOW.indexOf(cmd) >= 0) {
     const f = actor();
     if (!f) return;
@@ -128,7 +137,7 @@ function skitCommand(s, cfg, args) {
     const sub = String(args[1] || '').toLowerCase();
     if (/^(all|全員)$/i.test(args[2])) { if (sub !== 'on' && sub !== 'off' && sub !== 'オン' && sub !== 'オフ') s.cos = {}; return; }
     const f = skitFile(cfg, args[2]);
-    if (f) skitCostumeData(cfg, f, s.cos[f] || (s.cos[f] = []), sub, args[3] || '');
+    if (f) skitCostumeData(cfg, f, skitOwn(s.cos, f) || (s.cos[f] = []), sub, args[3] || '');
   }
 }
 
@@ -140,23 +149,23 @@ function skitEquipLoad(cfg, kind, text) {
   if (!Array.isArray(list)) return;
   for (const it of list) {
     const m = it && /<costume:\s*([^>\s]+)\s*>/i.exec(String(it.note || ''));
-    if (m) cfg.equip[kind][it.id] = m[1];
+    if (m && (typeof it.id === 'number' || /^\d+$/.test(it.id))) cfg.equip[kind][it.id] = m[1];
   }
 }
 
 // The costume names the equipment of an actor gives: equips = item ids by slot (0 the weapon).
 function skitEquipCostumes(cfg, equips) {
   const out = [];
-  (equips || []).forEach((id, slot) => { const c = id && cfg.equip[slot === 0 ? 'w' : 'a'][id]; if (c) out.push(c); });
+  (equips || []).forEach((id, slot) => { const c = id && skitOwn(cfg.equip[slot === 0 ? 'w' : 'a'], id); if (c) out.push(c); });
   return out;
 }
 
 // The costumes an actor wears: the settings' own, the equipment's, then the commands' in order.
 function skitCostumes(cfg, s, file, equipCostumes) {
-  const out = (cfg.defaults[file] || []).slice();
-  for (const c of (equipCostumes || []).concat(s.cos[file] || [])) {
-    const none = c.indexOf('NONE_') === 0, type = none ? c.slice(5) : cfg.typeOf[c];
-    if (type && cfg.types[type]) for (const x of cfg.types[type].costumes) { const i = out.indexOf(x); if (i >= 0) out.splice(i, 1); }
+  const out = (skitOwn(cfg.defaults, file) || []).slice();
+  for (const c of (equipCostumes || []).concat(skitOwn(s.cos, file) || [])) {
+    const none = c.indexOf('NONE_') === 0, type = none ? c.slice(5) : skitOwn(cfg.typeOf, c);
+    if (type && skitOwn(cfg.types, type)) for (const x of cfg.types[type].costumes) { const i = out.indexOf(x); if (i >= 0) out.splice(i, 1); }
     if (!none) out.push(c);
   }
   return out;
@@ -167,13 +176,13 @@ function skitCostumes(cfg, s, file, equipCostumes) {
 function skitPictures(cfg, s, equipsOf) {
   const pics = [];
   for (const file of s.order) {
-    const a = s.act[file];
+    const a = skitOwn(s.act, file);
     if (!a || !a.show) continue;
     const base = `busts/${file}/`, x = a.pos / 10, y = cfg.files[file].offsetY;
     const names = [a.pose];
     if (a.exp) names.push(`${a.pose}_${a.exp}`);
-    if ((cfg.invalid[file] || []).indexOf(a.pose) < 0) {
-      const list = skitCostumes(cfg, s, file, skitEquipCostumes(cfg, equipsOf && equipsOf(file))).map(c => ({ c, p: (cfg.types[cfg.typeOf[c]] || {}).priority || 1 }));
+    if ((skitOwn(cfg.invalid, file) || []).indexOf(a.pose) < 0) {
+      const list = skitCostumes(cfg, s, file, skitEquipCostumes(cfg, equipsOf && equipsOf(file))).map(c => ({ c, p: (skitOwn(cfg.types, skitOwn(cfg.typeOf, c)) || {}).priority || 1 }));
       list.sort((u, v) => u.p - v.p);
       for (const l of list) names.push(`costume_${l.c}_${a.pose}`);
     }
@@ -198,7 +207,7 @@ function llConfig(text) {
   if (!pl) return null;
   const pics = {}, num = (v, d) => (v === undefined || v === '' || isNaN(+v) ? d : +v);
   for (const e of skitParam(pl.parameters && pl.parameters.sPictures) || []) {
-    if (!e || typeof e !== 'object' || !e.id || !e.imageName) continue;
+    if (!e || typeof e !== 'object' || !skitKey(e.id) || !e.imageName) continue;
     const at = k => [num(e[k], 0), num(e[k + '2'], 0), num(e[k + '3'], 0), num(e[k + '4'], 0)];
     pics[e.id] = { name: String(e.imageName), origin: num(e.origin, 0), x: at('x'), y: at('y'), sx: num(e.scaleX, 100), sy: num(e.scaleY, 100), rev: num(e.reverse, 1), opacity: num(e.opacity, 255) };
   }
@@ -226,7 +235,7 @@ function llApply(s, text, varValue, keep) {
 function llPictures(cfg, s) {
   const out = [];
   s.slots.forEach((id, k) => {
-    const e = id && cfg.pics[id];
+    const e = id && skitOwn(cfg.pics, id);
     if (!e) return;
     out.push({ name: e.name, origin: e.origin, x: e.x[k], y: e.y[k], sx: e.sx * (k === 1 || k === 3 ? e.rev : 1), sy: e.sy, opacity: e.opacity, blend: 0, dur: 0 });
   });
