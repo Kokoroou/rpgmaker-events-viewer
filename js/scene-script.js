@@ -415,6 +415,7 @@ function clonePics(pics) {
 
 // The TRP_Skit settings of the open game (S.skit, read at commit), or null.
 function skitConfigOf() { return typeof S !== 'undefined' && S.skit ? S.skit : null; }
+function spineConfigOf() { return typeof S !== 'undefined' && S.spine ? S.spine : null; }
 function llConfigOf() { return typeof S !== 'undefined' && S.ll ? S.ll : null; }
 
 // The pictures on stage: the game's own, then the skit portraits' layers (numbered from
@@ -522,6 +523,7 @@ function cloneSceneState(st) {
     pics: clonePics(st.pics), bgm: st.bgm, bgs: st.bgs, savedBgm: st.savedBgm, fade: st.fade, ran: st.ran, look: st.look,
     sw: Object.assign({}, st.sw), vars: Object.assign({}, st.vars), ne: Object.assign({}, st.ne), guess: Object.assign({}, st.guess),
     actors: cloneActors(st.actors), party: st.party && st.party.slice(),
+    blank: st.blank && clonePics(st.blank),
     picVar: st.picVar, target: st.target, dname: st.dname, skit: st.skit && skitClone(st.skit), ll: st.ll && llClone(st.ll), live2d: st.live2d,
   };
 }
@@ -935,12 +937,18 @@ function sceneScript(st, src) {
       for (const id of Object.keys(st.pics)) if (+id >= +a && +id <= last) erase(id);
       return ';';
     });
+  if (spineConfigOf() && src.includes('spine')) {
+    const spine = spineScript(src);
+    for (const call of spine.calls) if (sceneSpine(st, call)) changed = true;
+    src = spine.rest;
+  }
   for (const raw of src.split(/[;\n]/)) {
     const s = raw.trim();
     let m;
     if (!s || s.startsWith('//')) continue;
     if (/^\$gameScreen\.clearPictures\(\s*\)$/.test(s)) {
       for (const id of Object.keys(st.pics)) erase(id);
+      delete st.blank;
     } else if ((m = s.match(/^\$gameScreen\.erasePicture\((.+)\)$/))) {
       const id = sceneJsValue(st, m[1]);
       if (typeof id === 'number') erase(id);
@@ -964,6 +972,40 @@ function sceneScript(st, src) {
     }
   }
   return changed;
+}
+
+/* ── PictureSpine (spine.js): the characters ──
+   A skeleton lives on a picture: st.pics[n].spine, placed, moved and erased like any
+   picture. The empty Show Picture before it waits in st.blank. */
+function sceneSpine(st, call) {
+  const { id, method, args } = call, pic = st.pics[id];
+  if (method === 'setSkeleton') {
+    const place = (st.blank && st.blank[id]) || pic;
+    if (!place) return false;
+    const sp = spineApply(null, method, args);
+    st.pics[id] = Object.assign({}, place, { name: 'spine:' + sp.skeleton, spine: sp });
+    if (st.blank) delete st.blank[id];
+    return true;
+  }
+  if (!pic || !pic.spine) return false;
+  const next = spineApply(pic.spine, method, args);
+  if (next === pic.spine) return false;
+  pic.spine = next;
+  return true;
+}
+
+// SU_FadeSpine's commands: S-in / S-out / S-delete / S-setA picture […], shown at once.
+function sceneSpineCommand(st, text) {
+  const a = String(text || '').trim().split(/\s+/), m = /^S-(in|out|delete|setA)$/i.exec(a[0] || '');
+  const pic = m && st.pics[+a[1]];
+  if (!pic || !pic.spine) return false;
+  const kind = m[1].toLowerCase();
+  if (kind === 'delete') sceneErase(st, +a[1]);
+  else {
+    const alpha = kind === 'in' ? 1 : kind === 'out' ? 0 : +a[2];
+    pic.spine = Object.assign({}, pic.spine, { color: pic.spine.color.slice(0, 3).concat(alpha) });
+  }
+  return true;
 }
 
 /* ── PictureVariableSetting (Triacontane), the usual picture plugin ──
@@ -1038,7 +1080,7 @@ function sceneText(str, st) {
     .replace(/\\\\/g, '\u0000')
     .replace(/\\[Nn]\[(\d+)\]/g, (_, n) => {
       const a = st && sceneActor(st, +n);
-      return (a && a.name) || (typeof S !== 'undefined' && S.actors[+n]) || '';
+      return sceneName((a && a.name) || (typeof S !== 'undefined' && S.actors[+n]) || '');
     })
     .replace(/\\[Vv]\[(\d+)\]/g, (_, n) => {
       if (st && +n in st.vars) return String(st.vars[+n]);
@@ -1061,6 +1103,7 @@ function sceneWrapped(line, i) {
     !(i === 0 && sceneLabel(line));
 }
 function sceneJoinLines(lines) {
+  if (typeof translatedWraps === 'function' && translatedWraps()) return translatedJoin(lines, !!sceneLabel(lines[0] ?? '')).text;
   return lines.reduce((out, l, i) => i === 0 ? l : out + (sceneWrapped(lines[i - 1], i - 1) ? '' : '\n') + l, '');
 }
 
@@ -1197,11 +1240,16 @@ function sceneMessage(p, lines, st, speakers) {
   return {
     face: p[0] || '', faceIndex: p[1] || 0,
     background: p[2] || 0, position: p[3] == null ? 2 : p[3],
-    name: sceneText(name, st).trim(),
+    name: sceneName(sceneText(name, st).trim()),
     text: sceneText(raw, st).replace(/^\s*\n/, ''),
-    flow: lines.some((l, i) => i < lines.length - 1 && sceneWrapped(l, i)),
+    flow: typeof translatedWraps === 'function' && translatedWraps()
+      ? translatedJoin(lines, !!sceneLabel(lines[0] ?? '')).joined
+      : lines.some((l, i) => i < lines.length - 1 && sceneWrapped(l, i)),
   };
 }
+
+// A speaker or actor name in a translated game (translated.js).
+function sceneName(name) { return typeof translatedName === 'function' ? translatedName(name) : name; }
 
 function sceneSkipBranch(f, indent) {
   while (f.i < f.list.length && (f.list[f.i].indent || 0) > indent) f.i++;
@@ -1415,14 +1463,20 @@ function sceneNext(st, getCommon, plain) {
       case 231: {   // an empty name clears the picture, like the game
         const id = scenePicId(st, p[0]), name = scenePicName(st, p[1]);
         if (id === null) break;   // P_VARIABLE_VALID with the number's variable unknown
+        if (st.blank) delete st.blank[id];
         if (name) sceneShow(st, id, Object.assign({ name, dur: 0 }, scenePlace(p, st), f.quiet ? { base: true } : null));
-        else delete st.pics[id];
+        else {
+          delete st.pics[id];
+          // PictureSpine: an empty picture is where a script then puts a Spine character.
+          if (spineConfigOf()) (st.blank || (st.blank = {}))[id] = Object.assign({ dur: 0 }, scenePlace(p, st), f.quiet ? { base: true } : null);
+        }
         changed = picsMoved = true;
         break;
       }
       case 232: {   // Move Picture: […, duration (frames), wait]
         let moved = false;
         for (const id of scenePicTargets(st, p[0])) {
+          if (st.blank && st.blank[id]) Object.assign(st.blank[id], scenePlace(p, st));
           if (!st.pics[id]) continue;
           const pic = st.pics[id], from = pic.x;
           Object.assign(pic, scenePlace(p, st), { dur: +p[10] || 0 });
@@ -1436,7 +1490,7 @@ function sceneNext(st, getCommon, plain) {
       }
       case 233: case 234: st.target = null; break;   // rotate / tint: not shown, but they use the targets up
       case 235:
-        for (const id of scenePicTargets(st, p[0])) sceneErase(st, id);
+        for (const id of scenePicTargets(st, p[0])) { sceneErase(st, id); if (st.blank) delete st.blank[id]; }
         changed = picsMoved = true;
         break;
       case 355: {   // Script (+ 655 lines)
@@ -1448,6 +1502,12 @@ function sceneNext(st, getCommon, plain) {
       case 357: {   // MZ plugin command that shows / erases a picture by file name
         const adv = sceneAdvancedPictures(st, p);
         if (adv) { changed = picsMoved = true; if (adv.wait) frame(adv.wait); break; }
+        if (p[0] === 'EventCommandByCode' && p[3] && String(p[3].code) === '356') {   // an MV plugin command sent from MZ
+          let text = '';
+          try { text = String(JSON.parse(p[3].parameters)[0]); } catch {}
+          if (sceneSpineCommand(st, text)) changed = picsMoved = true;
+          break;
+        }
         const pp = pluginPicture(cmd);
         if (!pp) break;
         if (pp.show) st.pics[pp.show.id] = Object.assign({ name: pp.show.name, dur: 0, fit: true }, scenePlace([0, '', 0, 0, 0, 0], st));
@@ -1456,7 +1516,8 @@ function sceneNext(st, getCommon, plain) {
         break;
       }
       case 356:
-        if (st.ll && /^LL_StandingPictureMV\s+processChar\s/i.test(String(p[0]).trim())) {
+        if (sceneSpineCommand(st, p[0])) changed = picsMoved = true;
+        else if (st.ll && /^LL_StandingPictureMV\s+processChar\s/i.test(String(p[0]).trim())) {
           llApply(st.ll, String(p[0]).trim().replace(/^\S+\s+\S+\s+/, ''), n => st.vars[n], true);
           changed = picsMoved = true;
         } else if (st.skit && skitIsCommand(p[0])) {
