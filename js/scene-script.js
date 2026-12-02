@@ -54,7 +54,8 @@ function sceneState(list, ctx) {
     skit: skitConfigOf() ? skitState() : null,  // stand-up portraits (skit.js)
     ll: llConfigOf() ? llState() : null,        // LL_StandingPictureMV pictures (skit.js)
     popup: typeof popupConfigOf === 'function' && popupConfigOf() ? popupSeed(popupState(popupConfigOf()), list) : null,   // balloon messages (popup.js)
-    tachieName: null, standee: false,           // Saba_Tachie: the speaker's name; it showed a stand picture
+    tachieName: null, standee: false,           // Saba_Tachie: the speaker's name; it showed a stand picture not drawn
+    tachie: typeof S !== 'undefined' && S.tachie && typeof tachieState === 'function' ? tachieState() : null,   // chat face portraits (tachie.js)
     rows: 0, mwl: 0,                            // message window lines set by a command (sceneRows)
     pages: null,                                // pages of a long message still to show (scenePages)
     base: null,                                 // the base layer's list (sceneBaseLayer)
@@ -525,6 +526,7 @@ const SKIT_BASE_ID = 20000;
 const LL_BASE_ID = 21000;
 function scenePicsOf(st) {
   const out = sceneInherit(clonePics(st.pics)), cfg = skitConfigOf(), ll = llConfigOf();
+  if (st.tachie) Object.assign(out, tachiePictures(st.tachie));
   if (ll && st.ll) llPictures(ll, st.ll).forEach((p, k) => { out[LL_BASE_ID + k] = p; });
   if (cfg && st.skit) skitPictures(cfg, st.skit, file => { const id = skitOwn(cfg.actorId, file), a = id && sceneActor(st, id); return a ? a.equips : null; }).forEach((p, k) => { out[SKIT_BASE_ID + k] = p; });
   return out;
@@ -621,7 +623,7 @@ function cloneSceneState(st) {
     frames: st.frames.map(f => ({ list: f.list, i: f.i, branch: Object.assign({}, f.branch), jumps: Object.assign({}, f.jumps),
       quiet: f.quiet, picks: f.picks, off: f.off, chain: cloneChains(f.chain) })),
     base: st.base, offSw: st.offSw, dispatched: st.dispatched, read: st.read,
-    tachieName: st.tachieName, standee: st.standee, rows: st.rows, mwl: st.mwl, pages: st.pages && st.pages.slice(),
+    tachieName: st.tachieName, standee: st.standee, tachie: st.tachie && tachieClone(st.tachie), rows: st.rows, mwl: st.mwl, pages: st.pages && st.pages.slice(),
     pics: clonePics(st.pics), bgm: st.bgm, bgs: st.bgs, lines: st.lines, savedBgm: st.savedBgm, fade: st.fade, ran: st.ran, look: st.look,
     sw: Object.assign({}, st.sw), vars: Object.assign({}, st.vars), ne: Object.assign({}, st.ne), guess: Object.assign({}, st.guess),
     actors: cloneActors(st.actors), party: st.party && st.party.slice(),
@@ -1049,7 +1051,8 @@ function sceneScript(st, src) {
     const s = raw.trim();
     let m;
     if (!s || s.startsWith('//')) continue;
-    if (/^\$gameScreen\.clearPictures\(\s*\)$/.test(s)) {
+    if (st.tachie && tachieScript(st.tachie, s)) changed = true;
+    else if (/^\$gameScreen\.clearPictures\(\s*\)$/.test(s)) {
       for (const id of Object.keys(st.pics)) erase(id);
       delete st.blank;
     } else if ((m = s.match(/^\$gameScreen\.erasePicture\((.+)\)$/))) {
@@ -1449,15 +1452,16 @@ function scenePages(text, rows) {
   return pages.length ? pages : [''];
 }
 
-// Saba_Tachie (tachieCommand, scenes.js): the speaker's name is followed; its stand
-// pictures are not drawn (the step says so). True when the command was one of its own.
+// Saba_Tachie (tachieCommand, scenes.js): the speaker's name is followed, and the chat
+// face portraits (tachie.js); other stand pictures are not drawn (the step says so).
+// True when the command was one of its own.
 function sceneTachieCommand(st, text) {
   if (typeof S === 'undefined' || !S.tachie) return false;
   const t = tachieCommand(text);
   if (!t) return false;
   if (t.sub === 'showName') st.tachieName = t.rest || null;
   else if (t.sub === 'hideName') st.tachieName = null;
-  else if (TACHIE_PORTRAIT.test(t.sub)) st.standee = true;
+  else if (st.tachie ? !tachieApply(st.tachie, t) : TACHIE_PORTRAIT.test(t.sub)) st.standee = true;
   return true;
 }
 
@@ -1743,7 +1747,8 @@ function sceneNext(st, getCommon, plain) {
         break;
       }
       case 356:
-        if (sceneRowsCommand(st, p[0]) || sceneTachieCommand(st, p[0])) break;
+        if (sceneRowsCommand(st, p[0])) break;
+        if (sceneTachieCommand(st, p[0])) { if (st.tachie) changed = picsMoved = true; break; }
         if (st.popup && popupCommand(st.popup, p[0], id => st.vars[id])) break;
         if (sceneSpineCommand(st, p[0])) changed = picsMoved = true;
         else if (st.ll && /^LL_StandingPictureMV\s+processChar\s/i.test(String(p[0]).trim())) {
