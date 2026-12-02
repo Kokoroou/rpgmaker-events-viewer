@@ -53,6 +53,7 @@ function sceneState(list, ctx) {
   sceneFromSave(st, ctx);
   if (!(typeof S !== 'undefined' && S.save)) {
     sceneFromStart(st);
+    sceneFromSetup(st, list, ctx);
     sceneFromCallers(st, list);
     sceneBaseLayer(st, list);
   }
@@ -148,6 +149,61 @@ function sceneOtherChoices(st, found, list, at, indent) {
     if (!(p[1] in found.sw)) found.sw[p[1]] = false;
     st.dispatched = true;
   }
+}
+
+/* ── What the event before a map scene set up ──
+   An autorun / parallel page behind a switch is often started by one other event of the
+   same map, which chose WHO the scene is about and turned that switch on. While exactly
+   one command on the map (outside this event) turns the page's switch on, the switches
+   and constant variables its page sets outside any branch hold at the start. A switch
+   turned on there that the game also clears as one small range (Control Switches OFF on
+   the range, then one of them ON) is one choice of several: the others are OFF. */
+const SCENE_CHOICE_RANGE = 10;
+function sceneFromSetup(st, list, ctx) {
+  const map = ctx && typeof S !== 'undefined' && S.maps && S.maps.get(ctx.mapId);
+  const ev = map && map.events.find(e => e && e.id === ctx.evId);
+  const page = ev && ev.pages.find(p => p.list === list);
+  if (!page || !page.switchId || (page.trigger !== 3 && page.trigger !== 4)) return;
+  const id = page.switchId, sites = [];
+  for (const e of map.events) {
+    if (!e || e === ev) continue;
+    for (const p of e.pages) for (const c of p.list) {
+      if (c.code === 121 && c.parameters[2] === 0 && c.parameters[0] <= id && id <= c.parameters[1]) sites.push(p.list);
+    }
+  }
+  if (sites.length !== 1) return;
+  const sw = {}, vars = {};
+  for (const c of sites[0]) {
+    const p = c.parameters || [];
+    if (c.indent) continue;
+    if (c.code === 121) for (let i = p[0]; i <= p[1]; i++) sw[i] = p[2] === 0;
+    else if (c.code === 122 && p[2] === 0 && p[3] === 0) for (let i = p[0]; i <= p[1]; i++) vars[i] = +p[4];
+  }
+  sw[id] = true;
+  for (const k of Object.keys(sw)) {
+    const range = sw[k] && sceneChoiceRange(+k);
+    if (!range) continue;
+    for (let i = range[0]; i <= range[1]; i++) if (!(i in sw)) sw[i] = false;
+    st.dispatched = true;
+  }
+  Object.assign(st.sw, sw);
+  Object.assign(st.vars, vars);
+}
+
+// The small range [first, last] around switch id that a common event clears and then
+// turns one switch of on, or null.
+function sceneChoiceRange(id) {
+  for (const e of S.commonEvents || []) {
+    if (!e) continue;
+    for (let i = 0; i + 1 < e.list.length; i++) {
+      const a = e.list[i], b = e.list[i + 1];
+      if (a.code !== 121 || b.code !== 121) continue;
+      const [from, to, off] = a.parameters, [one, last, on] = b.parameters;
+      if (off === 1 && on === 0 && from < to && to - from < SCENE_CHOICE_RANGE &&
+          from <= id && id <= to && one === last && from <= one && one <= to) return [from, to];
+    }
+  }
+  return null;
 }
 
 /* ── Stand-up layers a scene leaves to the game ──
