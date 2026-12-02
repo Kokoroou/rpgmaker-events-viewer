@@ -46,6 +46,7 @@ function sceneState(list, ctx) {
     actors: {}, party: null,                  // changes to the starting actors / party
     picVar: false, target: null, dname: null, // PictureVariableSetting
     skit: skitConfigOf() ? skitState() : null,  // stand-up portraits (skit.js)
+    ll: llConfigOf() ? llState() : null,        // LL_StandingPictureMV pictures (skit.js)
   };
   sceneFromSave(st, ctx);
   if (!(typeof S !== 'undefined' && S.save)) {
@@ -126,12 +127,15 @@ function clonePics(pics) {
 
 // The TRP_Skit settings of the open game (S.skit, read at commit), or null.
 function skitConfigOf() { return typeof S !== 'undefined' && S.skit ? S.skit : null; }
+function llConfigOf() { return typeof S !== 'undefined' && S.ll ? S.ll : null; }
 
 // The pictures on stage: the game's own, then the skit portraits' layers (numbered from
 // SKIT_BASE_ID, over the others).
 const SKIT_BASE_ID = 20000;
+const LL_BASE_ID = 21000;
 function scenePicsOf(st) {
-  const out = clonePics(st.pics), cfg = skitConfigOf();
+  const out = clonePics(st.pics), cfg = skitConfigOf(), ll = llConfigOf();
+  if (ll && st.ll) llPictures(ll, st.ll).forEach((p, k) => { out[LL_BASE_ID + k] = p; });
   if (cfg && st.skit) skitPictures(cfg, st.skit, file => { const a = cfg.actorId[file] && sceneActor(st, cfg.actorId[file]); return a ? a.equips : null; }).forEach((p, k) => { out[SKIT_BASE_ID + k] = p; });
   return out;
 }
@@ -142,7 +146,7 @@ function cloneSceneState(st) {
     pics: clonePics(st.pics), bgm: st.bgm, bgs: st.bgs, savedBgm: st.savedBgm, fade: st.fade, ran: st.ran, look: st.look,
     sw: Object.assign({}, st.sw), vars: Object.assign({}, st.vars), ne: Object.assign({}, st.ne),
     actors: cloneActors(st.actors), party: st.party && st.party.slice(),
-    picVar: st.picVar, target: st.target, dname: st.dname, skit: st.skit && skitClone(st.skit), live2d: st.live2d,
+    picVar: st.picVar, target: st.target, dname: st.dname, skit: st.skit && skitClone(st.skit), ll: st.ll && llClone(st.ll), live2d: st.live2d,
   };
 }
 
@@ -171,9 +175,46 @@ function sceneCondition(st, p) {
     if (typeof rhs !== 'number' && p[4] !== 0 && p[4] !== 5) return true;   // "> 'text'": not followed
     if (p[1] in st.vars) return cmp(st.vars[p[1]], rhs);
     if (st.ne[p[1] + ':' + rhs]) return p[4] === 5;          // known "!= rhs"
+    const def = sceneVarDefault(p[1]);
+    if (def !== undefined && !st.ne[p[1] + ':' + def]) return cmp(def, rhs);
     return SCENE_SATISFY[p[4]](rhs) === null ? true : null;   // "!=" on an unknown: true
   }
   return true;
+}
+
+/* A variable the game sets in ONE place only, to a constant (a language chosen at the
+   start: 0 = one language, 1 = another), and tests in many branches (SCENE_SETTING_CHECKS),
+   holds that value in play: an unknown check of it takes it, instead of trying both
+   answers (which picks the first language when the branches are alike). Common events and
+   the maps read so far are scanned, cached until their number changes; a script that
+   writes game variables makes it unknown. */
+const SCENE_SETTING_CHECKS = 20;
+let sceneSettings = { key: null, vars: {} };
+function sceneVarDefault(id) {
+  if (typeof S === 'undefined' || !S.maps) return undefined;
+  const key = S.maps.size + ':' + (S.commonEvents || []).length;
+  if (sceneSettings.maps !== S.maps || sceneSettings.key !== key) {
+    const sets = {}, checks = {}, bad = {};
+    let scripts = false;
+    const scan = list => {
+      for (const c of list || []) {
+        const p = c.parameters || [];
+        if (c.code === 122) {
+          for (let v = p[0]; v <= p[1] && v - p[0] < 1000; v++) {
+            if (p[2] === 0 && p[3] === 0 && typeof p[4] === 'number') (sets[v] = sets[v] || new Set()).add(p[4]);
+            else bad[v] = true;
+          }
+        } else if (c.code === 111 && p[0] === 1) checks[p[1]] = (checks[p[1]] || 0) + 1;
+        else if ((c.code === 355 || c.code === 655) && /gameVariables\.(setValue|_data)|\$game_variables\[[^\]]*\]\s*[-+*\/]?=[^=]/.test(String(p[0]))) scripts = true;
+      }
+    };
+    for (const cev of S.commonEvents || []) scan(cev && cev.list);
+    for (const m of S.maps.values()) for (const ev of m.events) for (const pg of ev.pages) scan(pg.list);
+    const vars = {};
+    for (const v in sets) if (!scripts && !bad[v] && sets[v].size === 1 && checks[v] >= SCENE_SETTING_CHECKS) vars[v] = [...sets[v]][0];
+    sceneSettings = { maps: S.maps, key, vars };
+  }
+  return sceneSettings.vars[id];
 }
 
 // The right-hand side of a variable check: a constant (a number, or a string or boolean
@@ -695,6 +736,7 @@ function sceneNext(st, getCommon, plain) {
       case 101: {
         const lines = [];
         while (f.i < f.list.length && f.list[f.i].code === 401) lines.push(String(f.list[f.i++].parameters[0] ?? ''));
+        if (st.ll) llApply(st.ll, lines.join('\n'), n => st.vars[n]);
         const msg = sceneMessage(p, lines, st);
         let choices = null;
         if (f.i < f.list.length && f.list[f.i].code === 102) choices = choicesOf(f.list[f.i++]);
@@ -786,7 +828,10 @@ function sceneNext(st, getCommon, plain) {
         break;
       }
       case 356:
-        if (st.skit && skitIsCommand(p[0])) {
+        if (st.ll && /^LL_StandingPictureMV\s+processChar\s/i.test(String(p[0]).trim())) {
+          llApply(st.ll, String(p[0]).trim().replace(/^\S+\s+\S+\s+/, ''), n => st.vars[n], true);
+          changed = picsMoved = true;
+        } else if (st.skit && skitIsCommand(p[0])) {
           skitCommand(st.skit, skitConfigOf(), String(p[0]).trim().split(/\s+/).slice(1));
           changed = picsMoved = true;
         } else { if (/^Live2d/i.test(String(p[0]).trim())) st.live2d = true; scenePluginCommand(st, p[0]); }
