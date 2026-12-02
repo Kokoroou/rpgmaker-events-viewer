@@ -475,7 +475,9 @@ const Player = {
   // type: the message types itself out (moving forward).
   renderMessage(msg, choices, type) {
     const el = this.el;
-    el.msg.hidden = !msg && !choices;
+    // A message with no text, face or name (a bare wait for a click) draws no window, as in the game.
+    const blank = msg && !choices && !String(msg.text).trim() && !msg.face && !msg.name;
+    el.msg.hidden = (!msg && !choices) || !!blank;
     if (el.msg.hidden) return;
     el.msg.className = msg
       ? `pl-pos-${msg.position} pl-bg-${msg.background}${msg.scroll ? ' pl-scroll' : ''}`

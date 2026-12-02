@@ -409,3 +409,10 @@ test('a 【Name】 header becomes the speaker name', () => {
   const steps = timeline([...say(['【King】  ', 'Hello there.']), ...say(['【Queen】Hi.']), ...say(['No header.']), c(0, 0)]);
   assert.deepEqual(steps.map(s => [s.msg.name, s.msg.text]), [['King', 'Hello there.'], ['Queen', 'Hi.'], ['', 'No header.']]);
 });
+
+test('a message with no text stays a step (a wait for a click) with an empty text', () => {
+  const { timeline } = setup();
+  const steps = timeline([pic(1, 'map'), ...say(['']), pic(1, 'map2'), ...say(['']), c(0, 0)]);
+  assert.deepEqual(steps.map(s => [s.msg.text, s.msg.name, s.msg.face]), [['', '', ''], ['', '', '']]);
+  assert.equal(steps[1].pics[1].name, 'map2');
+});
