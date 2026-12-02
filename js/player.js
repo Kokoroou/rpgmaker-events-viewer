@@ -51,7 +51,7 @@ const Player = {
   W: SCREEN_MV.width, H: SCREEN_MV.height,
   screen: null,             // the game's screen size once Media.screen is in ({width, height, guess?})
   imgs: new Map(),          // picture id → <img>
-  loops: { bgm: null, bgs: null },   // { name, audio, token }
+  loops: { bgm: null, bgs: null, bgs2: null, bgs5: null },   // { name, audio, token }; bgs2, bgs5: extra BGS lines
   oneShots: new Set(),               // SE / ME playing now (each tagged with its kind)
   me: null,                          // the ME playing now: the BGM waits for it, like the game
   soundGen: 0,                       // bumped on every step change: late loads of old sounds stay silent
@@ -182,7 +182,7 @@ const Player = {
     this.stopTyping();
     this.setAuto(false);
     if (cont) return;
-    for (const k of ['bgm', 'bgs']) this.setLoop(k, null);
+    for (const k in this.loops) this.setLoop(k, null);
     this.stopOneShots();
     for (const img of this.imgs.values()) img.remove();
     this.imgs.clear();
@@ -378,6 +378,7 @@ const Player = {
     this.el.fade.classList.toggle('on', !!step.fade);
     this.setLoop('bgm', step.bgm);
     this.setLoop('bgs', step.bgs);
+    for (const n of [2, 5]) this.setLoop('bgs' + n, step.lines && step.lines[n]);   // list-audio.js
     for (let k = i + 1; k <= i + 3 && k < this.steps.length; k++) this.preload(this.steps[k]);
     if (play && step.anim) {
       this.el.msg.hidden = true;
@@ -713,9 +714,10 @@ const Player = {
     if (!a) return;
     const slot = { name: a.name, spec: a, audio: null };
     this.loops[kind] = slot;
-    Media.audio('audio/' + kind, a.name).then(u => {
+    const folder = 'audio/' + kind.replace(/\d$/, '');
+    Media.audio(folder, a.name).then(u => {
       if (this.loops[kind] !== slot) return;
-      if (!u) return this.miss(`audio/${kind}/${a.name}`);
+      if (!u) return this.miss(`${folder}/${a.name}`);
       slot.audio = this.makeAudio(u, slot.spec);
       slot.audio.loop = true;
       if (!(kind === 'bgm' && this.me)) slot.audio.play().catch(() => {});
@@ -726,10 +728,11 @@ const Player = {
   // until it ends (AudioManager.playMe). Stop SE (251) arrives as { stop: true }.
   playOnce(s) {
     if (s.stop) return this.stopOneShots('se');
-    const gen = this.soundGen;
-    Media.audio('audio/' + s.kind, s.name).then(u => {
+    if (s.kind === 'voice') this.stopOneShots('voice');
+    const gen = this.soundGen, folder = 'audio/' + (s.dir || s.kind);
+    Media.audio(folder, s.name).then(u => {
       if (this.el.root.hidden || gen !== this.soundGen) return;
-      if (!u) return this.miss(`audio/${s.kind}/${s.name}`);
+      if (!u) return this.miss(`${folder}/${s.name}`);
       const a = this.makeAudio(u, s);
       a.dataset.kind = s.kind;
       if (s.kind === 'me') {

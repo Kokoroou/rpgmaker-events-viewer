@@ -26,7 +26,8 @@
      pictures, $gameVariables / $gameSwitches assignments, $gameScreen.showPicture /
      erasePicture (also in a for loop) / clearPictures, the child pictures and fades of
      the "advanced_pictures" MZ plugin (sceneAdvancedPictures), and the picture commands of Triacontane's
-     PictureVariableSetting (P_VARIABLE_VALID, P_TARGET_*, P_D_FILENAME). A script we
+     PictureVariableSetting (P_VARIABLE_VALID, P_TARGET_*, P_D_FILENAME); sound plugins
+     that name files by an id are followed too (list-audio.js). A script we
      cannot read leaves the values it assigns unknown;
    - loops (112/413) run once, backward label jumps (119) once, calls (117) inline.
    Picture changes split by waits (230, or a Move Picture that waits) are kept as the
@@ -46,7 +47,7 @@ const SCENE_LABEL_HABIT = 20;           // messages opening with "Name:" that ma
 // ctx: { mapId, evId } of a map event page (its self switches), or nothing.
 function sceneState(list, ctx) {
   const st = {
-    frames: [sceneFrame(list)], pics: {}, bgm: null, bgs: null, savedBgm: null, fade: false, ran: 0, sw: {}, vars: {}, ne: {}, guess: {},
+    frames: [sceneFrame(list)], pics: {}, bgm: null, bgs: null, lines: null, savedBgm: null, fade: false, ran: 0, sw: {}, vars: {}, ne: {}, guess: {},
     look: { left: SCENE_LOOKAHEAD_BUDGET },   // shared by the copies
     actors: {}, party: null,                  // changes to the starting actors / party
     picVar: false, target: null, dname: null, // PictureVariableSetting
@@ -621,7 +622,7 @@ function cloneSceneState(st) {
       quiet: f.quiet, picks: f.picks, off: f.off, chain: cloneChains(f.chain) })),
     base: st.base, offSw: st.offSw, dispatched: st.dispatched, read: st.read,
     tachieName: st.tachieName, standee: st.standee, rows: st.rows, mwl: st.mwl, pages: st.pages && st.pages.slice(),
-    pics: clonePics(st.pics), bgm: st.bgm, bgs: st.bgs, savedBgm: st.savedBgm, fade: st.fade, ran: st.ran, look: st.look,
+    pics: clonePics(st.pics), bgm: st.bgm, bgs: st.bgs, lines: st.lines, savedBgm: st.savedBgm, fade: st.fade, ran: st.ran, look: st.look,
     sw: Object.assign({}, st.sw), vars: Object.assign({}, st.vars), ne: Object.assign({}, st.ne), guess: Object.assign({}, st.guess),
     actors: cloneActors(st.actors), party: st.party && st.party.slice(),
     blank: st.blank && clonePics(st.blank),
@@ -1573,7 +1574,7 @@ function sceneNext(st, getCommon, plain) {
     if ((msg || choices) && !page) { sceneDropPopups(st); st.read = true; }
     const out = plain ? { msg, choices, pics: st.pics } : {
       msg, choices, sounds, anim: anim.length ? anim : null,
-      pics: scenePicsOf(st), bgm: st.bgm, bgs: st.bgs, fade: st.fade,
+      pics: scenePicsOf(st), bgm: st.bgm, bgs: st.bgs, lines: st.lines, fade: st.fade,
       state: cloneSceneState(st), live2d: !!st.live2d, standee: !!st.standee,
     };
     if (msg || choices) for (const id in st.pics) if (st.pics[id].popup) st.pics[id].shown = true;
@@ -1732,6 +1733,8 @@ function sceneNext(st, getCommon, plain) {
           if (sceneSpineCommand(st, text)) changed = picsMoved = true;
           break;
         }
+        if (typeof listAudioConfigOf === 'function' && listAudioConfigOf() &&
+            listAudioCommand(listAudioConfigOf(), p, st, sounds, anim.length)) changed = true;
         const pp = pluginPicture(cmd);
         if (!pp) break;
         if (pp.show) st.pics[pp.show.id] = Object.assign({ name: pp.show.name, dur: 0, fit: true }, scenePlace([0, '', 0, 0, 0, 0], st));

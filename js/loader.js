@@ -264,6 +264,7 @@ async function loadFiles(files, id, guard, name) {
     S.menuCommons = null;   // common events a menu plugin runs in a menu screen (scenes.js)
     S.tachie = false;       // Saba_Tachie's conversations are scenes (scenes.js)
     S.msgRows = 0;          // lines of the message window (messageRows, scenes.js)
+    S.listAudio = null;     // sound plugins that name files by an id (list-audio.js)
     S.troops = null;        // battle events: they tell which switches only mean "in battle"
     if (!engine && !lcf) Media.text('data/Troops.json').then(t => { if (t && id === current) S.troops = troopLists(t); });
     Media.text('js/plugins.js').then(t => {
@@ -282,6 +283,10 @@ async function loadFiles(files, id, guard, name) {
       if (t.indexOf('MessageWindowPopup') >= 0) S.msgPopup = popupConfig(t);
       if (/galv_messagestyles/i.test(t)) S.galvPop = galvConfig(t);
       if (t.indexOf('MenuCommonEvent') >= 0) S.menuCommons = menuCommonIds(t);
+      if (t.indexOf('SH_Play') >= 0) {
+        S.listAudio = listAudioConfig(t);
+        if (S.listAudio) listAudioLoad(S.listAudio, path => Media.text(path));
+      }
       S.msgRows = messageRows(t);
       if (tachieEnabled(t)) {
         S.tachie = true;
