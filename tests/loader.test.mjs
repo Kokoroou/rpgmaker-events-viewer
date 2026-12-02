@@ -25,7 +25,7 @@ function setup() {
     close() { Loader.active = false; calls.closed++; },
     check() { if (calls.cancel) throw new DOMException('cancelled', 'AbortError'); },
   };
-  const get = load(['constants.js', 'parser.js', 'state.js', 'decrypt-rgssad.js', 'rgss.js', 'xyz.js', 'lcf.js', 'report.js', 'analytics.js', 'loader.js'], {
+  const get = load(['constants.js', 'parser.js', 'state.js', 'decrypt-rgssad.js', 'rgss.js', 'xyz.js', 'lcf.js', 'scenes.js', 'scene-script.js', 'report.js', 'analytics.js', 'loader.js'], {
     location: { hostname: 'localhost' }, navigator: {}, URLSearchParams,
     EL: { scanStatus: {}, switchTool: {}, sidebar: { classList: cls() }, sbResizer: { classList: cls() } },
     setTimeout, clearTimeout, DOMException, Loader, TextDecoder, TextEncoder,
@@ -377,7 +377,7 @@ test('opens a game from a link: data over the key, pictures read later from the 
   };
   const { calls } = setup();
   // remote.js and media.js load into the same scope as the page's scripts do.
-  const load2 = (await import('./helpers.mjs')).load(['constants.js', 'parser.js', 'state.js', 'remote.js', 'media.js', 'decrypt-rgssad.js', 'rgss.js', 'xyz.js', 'lcf.js', 'report.js', 'loader.js'], {
+  const load2 = (await import('./helpers.mjs')).load(['constants.js', 'parser.js', 'state.js', 'remote.js', 'media.js', 'decrypt-rgssad.js', 'rgss.js', 'xyz.js', 'lcf.js', 'scenes.js', 'scene-script.js', 'report.js', 'loader.js'], {
     EL: { scanStatus: {}, switchTool: {}, sidebar: { classList: { remove() {}, add() {} } }, sbResizer: { classList: { remove() {}, add() {} } } },
     setTimeout, clearTimeout, DOMException, URL, URLSearchParams, File, Blob, Response, encodeURIComponent, fetch: fetchImpl,
     Loader: { active: false, open(o) { calls.loader.push(['open', o.name, o.kind]); }, step() {}, detail() {}, progress() {}, commit() {}, fail(m) { calls.failed.push(m); }, close() {}, check() {} },
@@ -416,7 +416,7 @@ test('opens a game from a link: data over the key, pictures read later from the 
 
 test('a link that does not work ends in the loader’s error, not a crash', async () => {
   const { calls } = setup();
-  const get = (await import('./helpers.mjs')).load(['constants.js', 'parser.js', 'state.js', 'remote.js', 'media.js', 'decrypt-rgssad.js', 'rgss.js', 'xyz.js', 'lcf.js', 'report.js', 'loader.js'], {
+  const get = (await import('./helpers.mjs')).load(['constants.js', 'parser.js', 'state.js', 'remote.js', 'media.js', 'decrypt-rgssad.js', 'rgss.js', 'xyz.js', 'lcf.js', 'scenes.js', 'scene-script.js', 'report.js', 'loader.js'], {
     EL: { scanStatus: {}, switchTool: {}, sidebar: { classList: { remove() {}, add() {} } }, sbResizer: { classList: { remove() {}, add() {} } } },
     setTimeout, clearTimeout, DOMException, URL, URLSearchParams, File, Blob, encodeURIComponent,
     fetch: async () => new Response('', { status: 401 }),

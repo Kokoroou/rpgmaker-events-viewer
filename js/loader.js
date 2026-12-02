@@ -225,6 +225,10 @@ async function loadFiles(files, id, guard, name) {
   });
   S.actors       = Array.isArray(actors) ? actors.map(a => (a && a.name) || '') : [];
   S.actorStart   = Array.isArray(actors) ? actors.map(a => a ? { name: a.name || '', classId: a.classId || 0, equips: Array.isArray(a.equips) ? a.equips : [] } : null) : [];
+  // Placeholder actors ("For Protagonist Name"): the start-up common event sets the real name.
+  S.actorDb      = S.actors.slice();
+  const dflt = sceneDefaultNames(cevs, S.actorDb);
+  for (const id of Object.keys(dflt)) { S.actors[id] = dflt[id]; if (S.actorStart[id]) S.actorStart[id].name = dflt[id]; }
   S.party        = (system && Array.isArray(system.partyMembers)) ? system.partyMembers : [];
   S.variables    = (system && system.variables) || [];
   S.switches     = (system && system.switches)  || [];
