@@ -1,7 +1,9 @@
-/* Balloon messages of the MessageWindowPopup plugin (triacontane), also with the extra
-   windows of FTKR_ExMessageWindow2. No DOM: tested in node. In the game such a message is
+/* Balloon messages of two plugins. No DOM: tested in node. In the game such a message is
    not the wide window of its Show Text position: it is a small box around the lines, in
-   the plugin's own (small) font, above a character or at a fixed point of the screen.
+   the plugin's own font, above a character or at a fixed point of the screen.
+   GALV_MessageStyles (galvConfig, galvPopup): a message whose first line holds
+     \pop[<character>] or \pop[<x>,<y>]
+   MessageWindowPopup (triacontane), also with the extra windows of FTKR_ExMessageWindow2:
      MWP_VALID <character> [window] [side]  the window (0 without one) pops up
      MWP_FREE <x> <y>                       balloons stand on that point (\V[n] allowed)
      MWP_INVALID [window]                   back to the plain window
@@ -10,11 +12,15 @@
    of the stage, clear of the middle of the pictures. */
 const POPUP_MIN_FONT = 18;   // game px: smaller is hard to read on a scaled-down stage
 
+// The plugin list of js/plugins.js ([] when it cannot be read).
+function popupPlugins(text) {
+  try { return JSON.parse(text.slice(text.indexOf('['), text.lastIndexOf(']') + 1)); }
+  catch { return []; }
+}
+
 // The plugin's settings from js/plugins.js, or null when it is not enabled.
 function popupConfig(text) {
-  let list;
-  try { list = JSON.parse(text.slice(text.indexOf('['), text.lastIndexOf(']') + 1)); }
-  catch { return null; }
+  const list = popupPlugins(text);
   const plugin = list.find(p => p && p.status && p.name === 'MessageWindowPopup');
   if (!plugin) return null;
   const prm = plugin.parameters || {};
@@ -30,6 +36,40 @@ function popupConfig(text) {
 }
 
 function popupConfigOf() { return typeof S !== 'undefined' && S.msgPopup ? S.msgPopup : null; }
+
+/* ── GALV_MessageStyles ── */
+const GALV_POP = /(?<!\\)\\pop\[((?:\\v\[\d+\]|[-a\d, ])*)\]/gi;
+
+// The plugin's settings from js/plugins.js, or null when it is not enabled.
+function galvConfig(text) {
+  const plugin = popupPlugins(text).find(p => p && p.status && /^galv_messagestyles$/i.test(p.name));
+  if (!plugin) return null;
+  const prm = plugin.parameters || {}, offset = prm['Y Offset'];
+  const font = Math.max(+prm['Font Size'] || 28, POPUP_MIN_FONT);
+  return { font, line: font + 8, padding: 18, offset: offset === undefined || offset === '' ? 60 : +offset || 0 };
+}
+
+function galvConfigOf() { return typeof S !== 'undefined' && S.galvPop ? S.galvPop : null; }
+
+// A message whose first line holds \pop[…] → { popup, line: that line without the code },
+// else null. position: the Show Text window position (0 above the target, 1 on it, 2
+// under it). Only a screen point (x,y) is a place known here. varOf: as popupCommand.
+function galvPopup(cfg, first, position, varOf) {
+  const text = String(first === undefined ? '' : first);
+  const m = cfg && text.match(new RegExp(GALV_POP.source, 'i'));
+  if (!m) return null;
+  const at = m[1].replace(/\\v\[(\d+)\]/gi, (_, n) => { const v = varOf(+n); return v === undefined ? '?' : v; })
+    .split(',').map(v => v.trim());
+  const popup = { font: cfg.font, line: cfg.line, padding: cfg.padding };
+  if (at.length === 2 && at.every(v => /^\d+$/.test(v))) {
+    popup.x = +at[0];
+    popup.y = +at[1] + (position === 2 ? 15 : position === 1 ? 0 : -cfg.offset);
+    if (position === 1 || position === 2) popup.anchor = position === 1 ? 'middle' : 'under';
+  }
+  return { popup, line: text.replace(GALV_POP, '') };
+}
+
+/* ── MessageWindowPopup ── */
 
 // win: the window the next messages use; ids: window → the character it pops up on
 // (0 / unset = a plain window); free: the point MWP_FREE gave, or null.
@@ -86,15 +126,17 @@ function popupOf(p, cfg) {
   return Object.assign({ font: cfg.font, line: cfg.line, padding: cfg.padding }, p.free);
 }
 
-// Where a balloon of w×h goes on a W×H stage: on the point given (centred, above it;
-// below it when there is no room above), else at the bottom. top: room it needs above
+// Where a balloon of w×h goes on a W×H stage: on the point given (centred, above it, or
+// below it when there is no room above; anchor 'middle' / 'under': around / below it),
+// else at the bottom. top: room it needs above
 // itself (a name box). → { left, top, below: the choices go under it }.
 function popupPlace(popup, w, h, W, H, top = 0) {
   const clamp = (v, lo, hi) => Math.max(lo, Math.min(v, hi));
   const free = popup.x !== undefined;
   const left = clamp(free ? popup.x - w / 2 : (W - w) / 2, 0, Math.max(0, W - w));
-  let y = free ? popup.y - h : H - h - 8;
-  if (free && y < 0) y = popup.y + 8;
+  let y = H - h - 8;
+  if (free && popup.anchor) y = popup.anchor === 'middle' ? popup.y - h / 2 : popup.y;
+  else if (free) y = popup.y - h >= 0 ? popup.y - h : popup.y + 8;
   y = clamp(y, top, Math.max(top, H - h));
   return { left: Math.round(left), top: Math.round(y), below: y + h / 2 < H / 2 };
 }

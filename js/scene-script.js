@@ -1206,7 +1206,7 @@ function sceneJoinLines(lines) {
 }
 
 function sceneHeaderKey(l) {
-  return String(l).replace(/\\[Cc]\[\d+\]/g, '').trim();
+  return String(l).replace(/\\[Cc]\[\d+\]|\\pop\[[^\n]*?\](?!\])/gi, '').trim();
 }
 
 // A line that is only "Name:" (colour codes and \N[n] allowed, control codes after the
@@ -1357,7 +1357,10 @@ function sceneSpeakers(list) {
 // itself), so a wide line does not shrink it (Player.fitText).
 // popup: a balloon around the lines (popup.js); it keeps the author's breaks.
 function sceneMessage(p, lines, st, speakers) {
-  const popup = st.popup ? popupOf(st.popup, popupConfigOf()) : null;
+  // A GALV_MessageStyles \pop[…] message is a balloon of its own; the code is not text.
+  const galv = typeof galvPopup === 'function' ? galvPopup(galvConfigOf(), lines[0], p[3], id => st.vars[id]) : null;
+  if (galv) lines = [galv.line, ...lines.slice(1)];
+  const popup = galv ? galv.popup : st.popup ? popupOf(st.popup, popupConfigOf()) : null;
   const join = popup ? l => l.join('\n') : sceneJoinLines;
   let raw = join(lines), name = p[4] || '';
   if (typeof locText === 'function') raw = locText(raw);   // plugin text keys first: the text may name the speaker
