@@ -693,8 +693,9 @@ function sceneMessage(p, lines, st, speakers) {
   const head = !name && raw.match(/^((?:[ \t]|\\[A-Za-z]+\[[0-9]*\]|\\[.|!<>^{}$])*)【([^】\n]{1,40})】(?:\\C\[0\]|[ \t])*\n?[ \t]*/);
   if (head) { name = head[2]; raw = raw.slice(head[0].length); }
   // A first line that is only "Name:" (a short name, a colon) with the text on the lines
-  // below, in a message that shows a face, is the speaker too (a translation's own header).
-  const colon = !name && p[0] && raw.match(/^[ \t]*([A-Za-zÀ-ɏ][A-Za-zÀ-ɏ'’. -]{0,23}?)[ \t]*[:：][ \t]*\n(?=[ \t]*\S)/);
+  // below, in a message that shows a face, is the speaker too (a translation's own header);
+  // control codes after the colon (a plugin's \m[5]\z[012]) do not stop it.
+  const colon = !name && p[0] && raw.match(/^[ \t]*([A-Za-zÀ-ɏ][A-Za-zÀ-ɏ'’. -]{0,23}?)[ \t]*[:：](?:[ \t]|\\[A-Za-z]+\[[^\]\n]*\]|\\[.|!<>^{}$])*\n(?=[ \t]*\S)/);
   if (colon) { name = colon[1]; raw = raw.slice(colon[0].length); }
   // A speaker alone on the first line: a (coloured) \N[n], a name that opens several
   // messages of the list, or an actor's name.

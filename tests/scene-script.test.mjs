@@ -483,3 +483,16 @@ test('a name alone on the first line of a message becomes the speaker name', () 
   assert.deepEqual(steps.map(s => [s.msg.name, s.msg.text]), [
     ['Guard', 'Halt.'], ['Guard', 'Who goes there?'], ['', 'Just one line.'], ['Harold', 'It is me.'], ['', 'Not repeated\na line.']]);
 });
+
+test('plugin control codes after the "Name:" colon do not stop the speaker being read', () => {
+  const { timeline } = setup();
+  const face = ['Face', 3, 0, 2];
+  const steps = timeline([
+    ...say(['Ann:\\m[5]\\z[012]', 'Hello there.', 'Second.'], 0, face),
+    ...say(['Ann: \\.\\|', 'Again.'], 0, face),
+    ...say(['Ann:\\m[5] but more', 'Stays text.'], 0, face),
+    c(0, 0)]);
+  assert.deepEqual(steps.map(s => [s.msg.name, s.msg.text]), [
+    ['Ann', 'Hello there.\nSecond.'], ['Ann', 'Again.'],
+    ['', 'Ann: but more\nStays text.']]);
+});
