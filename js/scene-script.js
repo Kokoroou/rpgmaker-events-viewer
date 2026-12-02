@@ -608,6 +608,10 @@ function sceneMessage(p, lines, st) {
   // A speaker written as a header, 【Name】 first, goes to the name box like the others.
   const head = !name && raw.match(/^((?:[ \t]|\\[A-Za-z]+\[[0-9]*\]|\\[.|!<>^{}$])*)【([^】\n]{1,40})】(?:\\C\[0\]|[ \t])*\n?[ \t]*/);
   if (head) { name = head[2]; raw = raw.slice(head[0].length); }
+  // A first line that is only "Name:" (a short name, a colon) with the text on the lines
+  // below, in a message that shows a face, is the speaker too (a translation's own header).
+  const colon = !name && p[0] && raw.match(/^[ \t]*([A-Za-zÀ-ɏ][A-Za-zÀ-ɏ'’. -]{0,23}?)[ \t]*[:：][ \t]*\n(?=[ \t]*\S)/);
+  if (colon) { name = colon[1]; raw = raw.slice(colon[0].length); }
   return {
     face: p[0] || '', faceIndex: p[1] || 0,
     background: p[2] || 0, position: p[3] == null ? 2 : p[3],

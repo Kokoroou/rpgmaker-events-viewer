@@ -433,3 +433,17 @@ test('a 【Name】 header after a colour code, and a dress event that a switch w
   assert.equal(steps[0].msg.text, 'Hello.');
   assert.ok(steps[0].pics[1]);
 });
+
+test('a "Name:" first line in a message with a face becomes the speaker name', () => {
+  const { timeline } = setup();
+  const face = ['Face', 3, 0, 2];
+  const steps = timeline([
+    ...say(['Ann:', 'Hello there.'], 0, face),
+    ...say(['Ann:', 'Two lines,', 'here.'], 0, face),
+    ...say(['Note:', 'No face, so it stays text.']),
+    ...say(['Ready now: go', 'Second.'], 0, face),
+    c(0, 0)]);
+  assert.deepEqual(steps.map(s => [s.msg.name, s.msg.text]), [
+    ['Ann', 'Hello there.'], ['Ann', 'Two lines,\nhere.'],
+    ['', 'Note:\nNo face, so it stays text.'], ['', 'Ready now: go\nSecond.']]);
+});
