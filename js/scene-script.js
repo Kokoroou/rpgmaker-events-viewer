@@ -24,7 +24,8 @@
      Unknown skills are tried both ways like unknown switches;
    - simple scripts are followed: script conditions on variables, switches and shown
      pictures, $gameVariables / $gameSwitches assignments, $gameScreen.showPicture /
-     erasePicture (also in a for loop), and the picture commands of Triacontane's
+     erasePicture (also in a for loop) / clearPictures, the child pictures and fades of
+     the "advanced_pictures" MZ plugin (sceneAdvancedPictures), and the picture commands of Triacontane's
      PictureVariableSetting (P_VARIABLE_VALID, P_TARGET_*, P_D_FILENAME). A script we
      cannot read leaves the values it assigns unknown;
    - loops (112/413) run once, backward label jumps (119) once, calls (117) inline.
@@ -421,10 +422,96 @@ function llConfigOf() { return typeof S !== 'undefined' && S.ll ? S.ll : null; }
 const SKIT_BASE_ID = 20000;
 const LL_BASE_ID = 21000;
 function scenePicsOf(st) {
-  const out = clonePics(st.pics), cfg = skitConfigOf(), ll = llConfigOf();
+  const out = sceneInherit(clonePics(st.pics)), cfg = skitConfigOf(), ll = llConfigOf();
   if (ll && st.ll) llPictures(ll, st.ll).forEach((p, k) => { out[LL_BASE_ID + k] = p; });
   if (cfg && st.skit) skitPictures(cfg, st.skit, file => { const id = skitOwn(cfg.actorId, file), a = id && sceneActor(st, id); return a ? a.equips : null; }).forEach((p, k) => { out[SKIT_BASE_ID + k] = p; });
   return out;
+}
+
+/* ── Child pictures (the "advanced_pictures" MZ plugin) ──
+   attachChildren hangs pictures on a parent (pic.parent): they move, zoom and fade
+   with it and go when it is erased. The stage gets the combined values
+   (sceneInherit); the state keeps each picture's own, like the game. */
+const SCENE_TRANSITIONS = { default: 60, fast: 30, instant: 1, slow: 120 };   // transitionTyped, in frames
+
+function sceneInherit(pics) {
+  const done = {};
+  const of = (id, seen) => {
+    const p = pics[id];
+    if (done[id] || !p || !p.parent || !pics[p.parent] || seen[p.parent]) return done[id] || p;
+    seen[id] = true;
+    const up = of(p.parent, seen);
+    done[id] = Object.assign({}, p, { x: p.x + up.x, y: p.y + up.y, sx: p.sx * up.sx / 100, sy: p.sy * up.sy / 100,
+      opacity: p.opacity * up.opacity / 255, dur: p.dur || up.dur });
+    return done[id];
+  };
+  const out = {};
+  for (const id in pics) out[id] = of(id, {});
+  return out;
+}
+
+function sceneChildren(st, id) {
+  return Object.keys(st.pics).map(Number).filter(n => st.pics[n].parent === +id);
+}
+
+// Erase Picture: the picture's children go with it.
+function sceneErase(st, id) {
+  if (!st.pics[id]) return false;
+  const kids = sceneChildren(st, id);
+  delete st.pics[id];
+  for (const k of kids) sceneErase(st, k);
+  return true;
+}
+
+// A picture shown again under a number keeps the parent it had.
+function sceneShow(st, id, pic) {
+  const old = st.pics[id];
+  if (old && old.parent) pic.parent = old.parent;
+  st.pics[id] = pic;
+}
+
+// A picture and its children, copied to other numbers (the same distance apart).
+function sceneCopyPicture(st, src, dst, seen) {
+  const from = st.pics[src];
+  if (!from || seen[dst]) return;
+  seen[dst] = true;
+  const kids = sceneChildren(st, src), copy = Object.assign({}, from);
+  delete copy.parent;
+  sceneShow(st, dst, copy);
+  for (const k of kids) {
+    const to = k + dst - src;
+    sceneCopyPicture(st, k, to, seen);
+    if (st.pics[to]) st.pics[to].parent = dst;
+  }
+}
+
+// Its plugin commands (357). Returns { wait: frames } when the pictures changed, else null.
+function sceneAdvancedPictures(st, p) {
+  if (!/(^|\/)advanced_pictures$/i.test(String(p[0] || ''))) return null;
+  const name = p[1], a = p[3] || {}, pic = k => st.pics[+a[k]];
+  let wait = 0;
+  if (name === 'attachChildren') {
+    let ids;
+    try { ids = [].concat(JSON.parse(a.childrenIds)); } catch (e) { return null; }
+    for (const k of ids) if (st.pics[+k] && +k !== +a.parentId) st.pics[+k].parent = +a.parentId;
+  } else if (name === 'transition' || name === 'transitionTyped') {
+    const dur = name === 'transition' ? +a.duration || 0 : SCENE_TRANSITIONS[a.transitionType] || SCENE_TRANSITIONS.default;
+    const from = pic('oldPictureId'), to = pic('newPictureId');
+    if (!from && !to) return null;
+    if (from) Object.assign(from, { opacity: 0, dur });
+    if (to) Object.assign(to, { opacity: 255, dur });
+    if (String(a.waitForCompletion) === 'true') wait = dur;
+  } else if (name === 'copyPictureHierarchy') {
+    sceneCopyPicture(st, +a.copyIdSrc, +a.copyIdDst, {});
+    if (!pic('copyIdDst')) return null;
+    pic('copyIdDst').opacity = +a.copyOpacity || 0;
+  } else if (name === 'transferPictureToId') {
+    const from = pic('srcId'), to = pic('dstId');
+    if (!from || !to || !(from.opacity > 0)) return null;
+    Object.assign(to, { name: from.name, opacity: from.opacity });
+    from.opacity = 0;
+  } else return null;
+  return { wait };
 }
 
 function cloneSceneState(st) {
@@ -841,7 +928,7 @@ function sceneDefaultNames(cevs, db) {
 function sceneScript(st, src) {
   let changed = false;
   for (const n of sceneSetNames(src, S.actorDb)) { const a = sceneActorEdit(st, n.id); if (a) a.name = n.name; }
-  const erase = id => { if (st.pics[id]) { delete st.pics[id]; changed = true; } };
+  const erase = id => { if (sceneErase(st, id)) changed = true; };
   src = src.replace(/for\s*\(\s*(?:var|let)\s+(\w+)\s*=\s*(\d+)\s*;\s*\1\s*(<=?)\s*(\d+)\s*;\s*(?:\1\s*\+\+|\+\+\s*\1|\1\s*\+=\s*1)\s*\)\s*\{?\s*\$gameScreen\.erasePicture\(\s*\1\s*\)\s*;?\s*\}?/g,
     (_, v, a, op, b) => {
       const last = op === '<' ? +b - 1 : +b;
@@ -852,13 +939,15 @@ function sceneScript(st, src) {
     const s = raw.trim();
     let m;
     if (!s || s.startsWith('//')) continue;
-    if ((m = s.match(/^\$gameScreen\.erasePicture\((.+)\)$/))) {
+    if (/^\$gameScreen\.clearPictures\(\s*\)$/.test(s)) {
+      for (const id of Object.keys(st.pics)) erase(id);
+    } else if ((m = s.match(/^\$gameScreen\.erasePicture\((.+)\)$/))) {
       const id = sceneJsValue(st, m[1]);
       if (typeof id === 'number') erase(id);
     } else if ((m = s.match(/^\$gameScreen\.showPicture\((.+)\)$/))) {
       const a = m[1].split(',').map(x => sceneJsValue(st, x));
       if (a.length >= 9 && typeof a[0] === 'number' && typeof a[1] === 'string' && a.slice(2, 9).every(x => typeof x === 'number')) {
-        if (a[1]) st.pics[a[0]] = Object.assign({ name: a[1], dur: 0 }, scenePlace([a[0], a[1], a[2], 0, a[3], a[4], a[5], a[6], a[7], a[8]]));
+        if (a[1]) sceneShow(st, a[0], Object.assign({ name: a[1], dur: 0 }, scenePlace([a[0], a[1], a[2], 0, a[3], a[4], a[5], a[6], a[7], a[8]])));
         else delete st.pics[a[0]];
         changed = true;
       }
@@ -1326,7 +1415,7 @@ function sceneNext(st, getCommon, plain) {
       case 231: {   // an empty name clears the picture, like the game
         const id = scenePicId(st, p[0]), name = scenePicName(st, p[1]);
         if (id === null) break;   // P_VARIABLE_VALID with the number's variable unknown
-        if (name) st.pics[id] = Object.assign({ name, dur: 0 }, scenePlace(p, st), f.quiet ? { base: true } : null);
+        if (name) sceneShow(st, id, Object.assign({ name, dur: 0 }, scenePlace(p, st), f.quiet ? { base: true } : null));
         else delete st.pics[id];
         changed = picsMoved = true;
         break;
@@ -1347,7 +1436,7 @@ function sceneNext(st, getCommon, plain) {
       }
       case 233: case 234: st.target = null; break;   // rotate / tint: not shown, but they use the targets up
       case 235:
-        for (const id of scenePicTargets(st, p[0])) delete st.pics[id];
+        for (const id of scenePicTargets(st, p[0])) sceneErase(st, id);
         changed = picsMoved = true;
         break;
       case 355: {   // Script (+ 655 lines)
@@ -1357,6 +1446,8 @@ function sceneNext(st, getCommon, plain) {
         break;
       }
       case 357: {   // MZ plugin command that shows / erases a picture by file name
+        const adv = sceneAdvancedPictures(st, p);
+        if (adv) { changed = picsMoved = true; if (adv.wait) frame(adv.wait); break; }
         const pp = pluginPicture(cmd);
         if (!pp) break;
         if (pp.show) st.pics[pp.show.id] = Object.assign({ name: pp.show.name, dur: 0, fit: true }, scenePlace([0, '', 0, 0, 0, 0], st));

@@ -84,12 +84,13 @@ body.pl-open { overflow: hidden; }
 #pl-msg.pl-pos-2 { bottom: 0; }
 #pl-msg.pl-pos-0 { top: 0; }
 #pl-msg.pl-pos-1 { top: 50%; transform: translateY(-50%); }
-/* The window (background 0). A transparent one (2: the game draws only its outlined text)
-   gets it too, so the text stays readable over a picture; choices on their own draw none. */
-#pl-msg:is(.pl-bg-0, .pl-bg-2):not(.pl-only-choices) { left: 8px; right: 8px; background: var(--pl-win); border: 2px solid var(--pl-win-bd); border-radius: 10px; }
-#pl-msg:is(.pl-bg-0, .pl-bg-2).pl-pos-2:not(.pl-only-choices) { bottom: 8px; }
-#pl-msg:is(.pl-bg-0, .pl-bg-2).pl-pos-0:not(.pl-only-choices) { top: 8px; }
-#pl-msg.pl-bg-1 { background: linear-gradient(90deg, transparent, rgba(0,0,0,.7) 15%, rgba(0,0,0,.7) 85%, transparent); }
+/* Every message gets the window, whatever its background: a transparent one (2: the game
+   draws only its outlined text) stays readable over a picture, and a dim one (1: a dark
+   band) would not show at all on a black stage. Choices on their own and scrolling text
+   draw none. */
+#pl-msg:not(.pl-only-choices, .pl-scroll) { left: 8px; right: 8px; background: var(--pl-win); border: 2px solid var(--pl-win-bd); border-radius: 10px; }
+#pl-msg.pl-pos-2:not(.pl-only-choices, .pl-scroll) { bottom: 8px; }
+#pl-msg.pl-pos-0:not(.pl-only-choices, .pl-scroll) { top: 8px; }
 #pl-msg.pl-has-face { padding-left: 182px; }
 #pl-msg.pl-scroll { top: 0; bottom: 0; display: flex; align-items: center; justify-content: center; text-align: center; background: rgba(0,0,0,.55); }
 #pl-msg.pl-only-choices { height: 0; padding: 0; background: none; border: 0; }
