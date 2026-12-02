@@ -25,6 +25,7 @@ const S = {
   folderHandle:     null,       // directory handle of the open folder, for the switch to Assets (memory only; js/handoff.js)
   sceneEntry:       null,       // the page on screen as a scene: what the Play buttons play (app.js, player.js)
   skit:             null,       // TRP_Skit portrait settings from js/plugins.js (skit.js)
+  troops:           null,       // MV / MZ: per troop its battle event pages' lists (Troops.json, scenes.js)
   menuCommons:      null,       // common events a menu plugin runs in a menu screen, from js/plugins.js (scenes.js)
   spine:            null,       // PictureSpine's skeleton files, from js/plugins.js (spine.js)
   loc:              null,       // plugin text keys → text, from the game's loc/ files (loc.js)

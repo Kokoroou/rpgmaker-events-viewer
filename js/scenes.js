@@ -41,6 +41,15 @@ function menuCommonIds(text) {
   return [...ids];
 }
 
+// data/Troops.json text → per troop the command lists of its battle event pages (for
+// the battle mode switches, sceneBattleModes), or null.
+function troopLists(text) {
+  let troops;
+  try { troops = JSON.parse(String(text).replace(/^\uFEFF/, '')); } catch { return null; }
+  if (!Array.isArray(troops)) return null;
+  return troops.filter(t => t && Array.isArray(t.pages)).map(t => t.pages.map(p => (p && p.list) || []));
+}
+
 function sceneStats(list) {
   let pictures = 0, messages = 0, sounds = 0;
   for (const cmd of list || []) {
