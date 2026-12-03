@@ -494,6 +494,18 @@ test('picture codes after a name alone on the first line (LL_StandingPictureMV) 
     ['Rin', 'Is this a shop?'], ['Rin', 'I am not small!'], ['Harold', 'Hello.']]);
 });
 
+test('a name in square brackets alone on the first line becomes the speaker name', () => {
+  const { timeline } = setup();
+  const steps = timeline([
+    ...say(['\\C[2] [Clerk] \\C[0]', 'Sorry, we are closed.']),
+    ...say(['[Old Man]', 'Hm.']),
+    ...say(['[Item obtained]', 'A key.']),
+    ...say(['[Wait...]', 'Nothing.']), c(0, 0)]);
+  assert.deepEqual(steps.map(s => [s.msg.name, s.msg.text]), [
+    ['Clerk', 'Sorry, we are closed.'], ['Old Man', 'Hm.'],
+    ['', '[Item obtained]\nA key.'], ['', '[Wait...]\nNothing.']]);
+});
+
 test('plugin control codes after the "Name:" colon do not stop the speaker being read', () => {
   const { timeline } = setup();
   const face = ['Face', 3, 0, 2];
