@@ -1370,14 +1370,16 @@ function sceneSpeakers(list) {
 }
 
 // "[Name]" alone on a line (a translation's speaker header): a short name in square
-// brackets, up to three words, none starting in lower case and no sentence punctuation,
-// so a note such as "[Item obtained]" stays text.
+// brackets, up to three words, none starting in lower case and no sentence punctuation
+// (a short note in brackets after it, "[Guard (old)]", is part of the name), so a note
+// such as "[Item obtained]" stays text.
 function sceneBracketName(key) {
   const m = String(key).match(/^[\[［]\s*([^\[\]［］\n]{1,30}?)\s*[\]］]$/);
   if (!m) return false;
-  const words = m[1].split(/\s+/);
+  const bare = m[1].replace(/(\S)\s*[(（][^()（）]{1,12}[)）]$/, '$1');   // a short note after the name is part of it
+  const words = bare.split(/\s+/);
   return words.length <= 3 && !words.some(w => /^[a-z]/.test(w)) &&
-    !/^[\d\s]+$/.test(m[1]) && !/[.!?…。！？,，、:：;；"“”「」『』()（）<>\\~～♥♡]/.test(m[1]);
+    !/^[\d\s]+$/.test(bare) && !/[.!?…。！？,，、:：;；"“”「」『』()（）<>\\~～♥♡]/.test(bare);
 }
 
 // A message that opens with a speaker in square brackets, the text on the same line or
