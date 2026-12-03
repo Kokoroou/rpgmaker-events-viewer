@@ -72,14 +72,24 @@ test('an animation below the scene\'s pictures is not its base layer', () => {
   assert.deepEqual(Object.keys(first(dress).pics), ['1']);
 });
 
-test('placeholders such as [MyName] never reach the name box', () => {
+test('brackets around a speaker name are dropped, the name stays', () => {
   const { run } = setup();
   const clean = run('sanitizeName');
-  assert.equal(clean('[MyName]'), '');
-  assert.equal(clean('Mira [MyName]'), 'Mira');
-  assert.equal(clean('{player}  Vale'), 'Vale');
-  assert.equal(clean('%1'), '');
+  assert.equal(clean('[Uncle strange]'), 'Uncle strange');
+  assert.equal(clean('[ MyName ]'), 'MyName');
+  assert.equal(clean('{Mira Vale}'), 'Mira Vale');
+  assert.equal(clean('Guard [night]'), 'Guard [night]');
   assert.equal(clean('Mira Vale'), 'Mira Vale');
-  const timeline = run('sceneTimeline')([c(101, 0, ['', 0, 0, 2, '[MyName]']), c(401, 0, ['Hi.'])], () => null);
-  assert.equal(plain(timeline)[0].msg.name, '');
+  assert.equal(clean('[]'), '');
+  const say1 = (name, extra = []) => plain(run('sceneTimeline')([c(101, 0, ['', 0, 0, 2, name]), c(401, 0, ['Hi.']), ...extra], () => null))[0].msg.name;
+  assert.equal(say1('[Uncle strange]'), 'Uncle strange');
+  // as a VX Ace message writes it: the name alone on the first line (it opens several
+  // messages of the game), colour codes around it
+  const msg = ['\\C[2] [Uncle strange] \\C[0]', 'Hi.'];
+  const list = [0, 1, 2].flatMap(() => [c(101, 0, ['', 0, 0, 2]), ...msg.map(l => c(401, 0, [l]))]);
+  const r = load(['constants.js', 'parser.js', 'scenes.js', 'scene-script.js']);
+  r(`var S = { actors: [''], variables: [], switches: [], maps: new Map(), commonEvents: [{ id: 1, list: ${JSON.stringify(list)} }] }`);
+  const first = plain(r('sceneTimeline')(list, () => null))[0].msg;
+  assert.equal(first.name, 'Uncle strange');
+  assert.equal(first.text, 'Hi.');
 });

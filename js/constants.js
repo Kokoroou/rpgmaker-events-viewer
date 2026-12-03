@@ -90,13 +90,16 @@ function textTags(str) {
     .replace(/&quot;/gi, '"').replace(/&#39;/g, "'").replace(/&amp;/gi, '&');
 }
 
-// A name for the name box with no placeholder left in it. A tool or plugin may leave a
-// token the game fills in at run time ("[MyName]", "{player}", "%1", "<name>"): it is not a
-// name, so it is dropped, with the spaces around it. Control codes are expanded before this.
+// A name for the name box without the brackets a translation wraps it in: "[Uncle strange]"
+// is shown as "Uncle strange". Only a pair around the whole name goes; brackets inside the name ("Guard [night]") stay. Control codes are expanded before this.
 function sanitizeName(str) {
-  return String(str == null ? '' : str)
-    .replace(/\[\s*[A-Za-z_][\w.-]*\s*\]|\{\s*[A-Za-z_][\w.-]*\s*\}|<\s*[A-Za-z_][\w.-]*\s*>|%\d+|%\{[^}]*\}/g, '')
-    .replace(/\s{2,}/g, ' ').trim();
+  let n = String(str == null ? '' : str).trim();
+  for (let k = 0; k < 3; k++) {
+    const m = n.match(/^[\[{<]\s*([^\[\]{}<>]*?)\s*[\]}>]$/);
+    if (!m) break;
+    n = m[1];
+  }
+  return n.replace(/\s{2,}/g, ' ');
 }
 
 // Anonymous usage count by fixed name (js/analytics.js; no-op until it has loaded, off the
