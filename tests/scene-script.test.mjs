@@ -500,10 +500,26 @@ test('a name in square brackets alone on the first line becomes the speaker name
     ...say(['\\C[2] [Clerk] \\C[0]', 'Sorry, we are closed.']),
     ...say(['[Old Man]', 'Hm.']),
     ...say(['[Item obtained]', 'A key.']),
-    ...say(['[Wait...]', 'Nothing.']), c(0, 0)]);
+    ...say(['[Wait...]', 'Nothing.']),
+    ...say(['\\C[2][守衛(41)]\\C[0]', 'Halt.']), ...say(['[Guard (old)]', 'Hm.']), c(0, 0)]);
   assert.deepEqual(steps.map(s => [s.msg.name, s.msg.text]), [
     ['Clerk', 'Sorry, we are closed.'], ['Old Man', 'Hm.'],
-    ['', '[Item obtained]\nA key.'], ['', '[Wait...]\nNothing.']]);
+    ['', '[Item obtained]\nA key.'], ['', '[Wait...]\nNothing.'],
+    ['守衛(41)', 'Halt.'], ['Guard (old)', 'Hm.']]);
+});
+
+test('a "[Name] @tag > text" header on the first line becomes the speaker name', () => {
+  const { timeline } = setup();
+  const steps = timeline([
+    ...say(['\\>\\c[14][MIRA] @Mira_en\\c[0]\\< \\>> Look at this. \\< \\>', 'Is it any good? \\<']),
+    ...say(['[MIRA] @Mira_en', 'Hm.']),
+    ...say(['[Tom] Hello there.']), ...say(['[Tom] Again.']),
+    ...say(['[Note] Once only.']),
+    ...say(['[Item obtained] > A key.']), c(0, 0)]);
+  assert.deepEqual(steps.map(s => [s.msg.name, s.msg.text]), [
+    ['MIRA', 'Look at this.  \nIs it any good? '], ['MIRA', 'Hm.'],
+    ['Tom', 'Hello there.'], ['Tom', 'Again.'],
+    ['', '[Note] Once only.'], ['', '[Item obtained] > A key.']]);
 });
 
 test('plugin control codes after the "Name:" colon do not stop the speaker being read', () => {
