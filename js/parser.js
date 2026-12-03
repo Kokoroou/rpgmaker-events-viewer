@@ -96,7 +96,7 @@ function parseEventPage(list, prefix) {
 
         case CMD.SHOW_TEXT_CFG: {
           const id = nid();
-          const speaker = parserName((cmd.parameters && cmd.parameters[4]) || '');
+          const speaker = parserName(sanitizeName((cmd.parameters && cmd.parameters[4]) || ''));
           const faceFile = (cmd.parameters && cmd.parameters[0]) || '';
           const listStart = i;
           const lines = [];
