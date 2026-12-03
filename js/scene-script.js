@@ -1342,15 +1342,19 @@ function sceneIsSpeaker(label, face, speakers) {
 
 // First lines that are a speaker written as a plain first line of a message: the same
 // short line (no sentence punctuation) opens two or more messages of the list that have
-// more lines under it. "Name:" labels that do are kept with their colon. Cached per list.
+// more lines under it. "Name:" labels that do are kept with their colon. A "[Name]" that
+// opens two or more messages with text after it (sceneBracketHead) is kept as "[]Name".
+// Cached per list.
 const SPEAKER_CACHE = new WeakMap();
 function sceneSpeakers(list) {
   let set = SPEAKER_CACHE.get(list);
   if (set) return set;
-  const count = new Map();
-  for (let i = 0; i + 2 < list.length; i++) {
+  const count = new Map(), heads = new Map();
+  for (let i = 0; i + 1 < list.length; i++) {
     if (list[i].code !== 101) continue;
     const { lines } = sceneLines(list, i + 1);
+    const b = sceneBracketHead(lines.join('\n'));
+    if (b) heads.set(b.key, (heads.get(b.key) || 0) + 1);
     if (lines.length < 2) continue;
     const line = lines[0], label = sceneLabel(line);
     const k = label ? sceneHeaderKey(label) + ':' : sceneHeaderKey(line);
@@ -1360,6 +1364,7 @@ function sceneSpeakers(list) {
   for (const [k, n] of count) {
     if (n >= 2 && (sceneLabel(k) || k.length <= 30 && !/[.!?…。！？,，、:：;；"”」』)）~～♥♡\\]/.test(k))) set.add(k);
   }
+  for (const [k, n] of heads) if (n >= 2) set.add('[]' + k);
   SPEAKER_CACHE.set(list, set);
   return set;
 }
@@ -1373,6 +1378,21 @@ function sceneBracketName(key) {
   const words = m[1].split(/\s+/);
   return words.length <= 3 && !words.some(w => /^[a-z]/.test(w)) &&
     !/^[\d\s]+$/.test(m[1]) && !/[.!?…。！？,，、:：;；"“”「」『』()（）<>\\~～♥♡]/.test(m[1]);
+}
+
+// A message that opens with a speaker in square brackets, the text on the same line or
+// below: "[Name] @tag > text" (a translation tool's header: an id after "@", a ">" before
+// the text) or "[Name] text". Control codes around them are dropped. → { label, key, rest,
+// marked } (marked: an "@tag" or a ">" says it is a header), else null.
+const SCENE_CODES = '(?:[ \\t\u3000]|\\\\(?![NnVv]\\[)[A-Za-z]+\\[[^\\]\\n]*\\]|\\\\[.|!<>^{}$])*';
+const SCENE_BRACKET_HEAD = new RegExp('^' + SCENE_CODES + '([\\[［][^\\[\\]［］\\n]{1,30}[\\]］])' +
+  SCENE_CODES + '(@[\\w.\\-]+)?' + SCENE_CODES + '([>＞》])?' + SCENE_CODES);
+function sceneBracketHead(raw) {
+  const m = String(raw).match(SCENE_BRACKET_HEAD);
+  if (!m || !sceneBracketName(m[1])) return null;
+  const rest = raw.slice(m[0].length).replace(/^[ \t]*\n/, '');
+  if (!sceneText(rest).trim()) return null;
+  return { label: m[1], key: m[1].replace(/^[\[［]\s*|\s*[\]］]$/g, ''), rest, marked: !!(m[2] || m[3]) };
 }
 
 // Show Text (101): [faceName, faceIndex, background, position, speakerName (MZ)].
@@ -1411,6 +1431,12 @@ function sceneMessage(p, lines, st, speakers) {
       raw = join(lines.slice(1));
       if (typeof locText === 'function') raw = locText(raw);
     }
+  }
+  // "[Name] @tag > text": a speaker in square brackets with a header's marks, or one that
+  // opens two or more messages of the list.
+  if (!name && !head && !tag) {
+    const b = sceneBracketHead(raw);
+    if (b && (b.marked || speakers && speakers.has('[]' + b.key))) { name = b.label; raw = b.rest; }
   }
   // "Name: text" written on one line, in a game that names its speakers that way.
   if (!name && !head && !tag) {

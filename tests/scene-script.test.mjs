@@ -506,6 +506,20 @@ test('a name in square brackets alone on the first line becomes the speaker name
     ['', '[Item obtained]\nA key.'], ['', '[Wait...]\nNothing.']]);
 });
 
+test('a "[Name] @tag > text" header on the first line becomes the speaker name', () => {
+  const { timeline } = setup();
+  const steps = timeline([
+    ...say(['\\>\\c[14][MIRA] @Mira_en\\c[0]\\< \\>> Look at this. \\< \\>', 'Is it any good? \\<']),
+    ...say(['[MIRA] @Mira_en', 'Hm.']),
+    ...say(['[Tom] Hello there.']), ...say(['[Tom] Again.']),
+    ...say(['[Note] Once only.']),
+    ...say(['[Item obtained] > A key.']), c(0, 0)]);
+  assert.deepEqual(steps.map(s => [s.msg.name, s.msg.text]), [
+    ['MIRA', 'Look at this.  \nIs it any good? '], ['MIRA', 'Hm.'],
+    ['Tom', 'Hello there.'], ['Tom', 'Again.'],
+    ['', '[Note] Once only.'], ['', '[Item obtained] > A key.']]);
+});
+
 test('plugin control codes after the "Name:" colon do not stop the speaker being read', () => {
   const { timeline } = setup();
   const face = ['Face', 3, 0, 2];
