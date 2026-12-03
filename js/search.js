@@ -44,3 +44,27 @@ function searchAll(query) {
   }
   return { scenes, events };
 }
+
+/* ── Find in the page on screen (Ctrl/Cmd+F over the graph) ──
+   The graph is drawn on a canvas, so the browser's own find cannot see node text.
+   graphFindText() is the whole text of a node (not the 120-character label), with text
+   codes resolved; graphFind() returns the ids of the nodes holding every word of the
+   query, in the nodes' order. */
+function graphFindText(n) {
+  const t = s => resolveTextCodes(String(s == null ? '' : s))
+    .replace(/\\[A-Za-z]+\[[^\]]*\]/g, '').replace(/\\[.!|<>^{}]/g, '');
+  switch (n && n.type) {
+    case 'dialogue':  return [n.speaker, ...(n.lines || [])].map(t).join('\n');
+    case 'choice':    return (n.choices || []).map((c, i) => t(c) + ' ' + ((n.hints && n.hints[i]) || []).join(' ')).join('\n');
+    case 'condition': return t(n.label);
+    case 'label':     return 'label ' + t(n.name);
+    case 'jump':      return 'jump ' + t(n.target);
+    default:          return '';
+  }
+}
+
+function graphFind(nodes, query) {
+  const words = searchWords(query);
+  if (!words.length) return [];
+  return (nodes || []).filter(n => searchHit(words, graphFindText(n))).map(n => n.id);
+}
