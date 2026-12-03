@@ -1452,6 +1452,25 @@ function scenePages(text, rows) {
   return pages.length ? pages : [''];
 }
 
+// A text that does not fit the window at the smallest font (lines the author wrote too
+// long for it: they wrap into more rows than the page has) is cut into chunks that each
+// fit, at word boundaries (a CJK character is a boundary of its own). `fits(text)` says
+// whether a chunk fits; the player measures it in the real window. A single word wider
+// than the window is kept whole, so this always ends. Chunks never start or end with
+// blank space, and joined with the spaces cut away they are the whole text again.
+function sceneFitChunks(text, fits) {
+  const tokens = String(text).match(/\n|[^\s\u2E80-\u9FFF\uFF00-\uFFEF]+[^\S\n]*|[\s\S]/gu) || [];
+  const chunks = [];
+  let cur = '';
+  for (const tok of tokens) {
+    if (!cur.trim() || !tok.trim() || fits((cur + tok).trimEnd())) { cur += tok; continue; }   // blank space never ends a chunk
+    chunks.push(cur.trim());
+    cur = tok.trimStart();
+  }
+  if (cur.trim()) chunks.push(cur.trim());
+  return chunks.length ? chunks : [''];
+}
+
 // Saba_Tachie (tachieCommand, scenes.js): the speaker's name is followed, and the chat
 // face portraits (tachie.js); other stand pictures are not drawn (the step says so).
 // True when the command was one of its own.

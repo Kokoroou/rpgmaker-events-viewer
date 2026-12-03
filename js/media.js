@@ -90,6 +90,10 @@ function messageScale(screen) {
   return font && font < MESSAGE_FONT && screen.height < LOW_SCREEN ? Math.max(font / MESSAGE_FONT, MESSAGE_MIN_SCALE) : 1;
 }
 
+// The line height that goes with a font size: the game's own ratio (26 px font on 36 px
+// lines) kept whenever the text is made smaller, so a shrunk message is not left loose.
+function fontLine(base, line, size) { return Math.floor(line * size / base); }
+
 // The stage size a picture shows, or null to keep `stage` ({width, height, guess}).
 // Only when the screen size is a guess (MV's default: no System.json size, no plugin
 // we could read; VX / VX Ace's 544×416, which a script may resize): a picture at the top-left corner clearly wider than that and about
