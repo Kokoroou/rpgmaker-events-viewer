@@ -1213,8 +1213,12 @@ function sceneJoinLines(lines) {
   return lines.reduce((out, l, i) => i === 0 ? l : out + (sceneWrapped(lines[i - 1], i - 1) ? '' : '\n') + l, '');
 }
 
+// A header line as a key: colour codes, \pop[…] and other control codes that draw
+// rather than say (LL_StandingPictureMV's \F[pic] / \FH[ON], icons…) dropped; \N[n] and
+// \V[n] stay, they are the name.
 function sceneHeaderKey(l) {
-  return String(l).replace(/\\[Cc]\[\d+\]|\\pop\[[^\n]*?\](?!\])/gi, '').trim();
+  return String(l).replace(/\\[Cc]\[\d+\]|\\pop\[[^\n]*?\](?!\])/gi, '')
+    .replace(/\\(?![NnVv]\[)[A-Za-z]+\[[^\]\n]*\]|\\[.|!<>^{}$]/g, '').trim();
 }
 
 // A line that is only "Name:" (colour codes and \N[n] allowed, control codes after the
@@ -1391,7 +1395,7 @@ function sceneMessage(p, lines, st, speakers) {
   // messages of the list, or an actor's name.
   if (!name && !head && !tag && lines.length > 1) {
     const first = String(lines[0]), key = sceneHeaderKey(first);
-    if (/^(?:\\[Cc]\[\d+\])*\\[Nn]\[\d+\](?:\\[Cc]\[\d+\])*[ \t]*$/.test(first) || (speakers && speakers.has(key)) || sceneIsActor(key)) {
+    if (/^\\[Nn]\[\d+\]$/.test(key) || (speakers && speakers.has(key)) || sceneIsActor(key)) {
       name = first;
       raw = join(lines.slice(1));
       if (typeof locText === 'function') raw = locText(raw);

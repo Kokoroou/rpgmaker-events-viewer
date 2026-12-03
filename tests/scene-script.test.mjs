@@ -484,6 +484,16 @@ test('a name alone on the first line of a message becomes the speaker name', () 
     ['Guard', 'Halt.'], ['Guard', 'Who goes there?'], ['', 'Just one line.'], ['Harold', 'It is me.'], ['', 'Not repeated\na line.']]);
 });
 
+test('picture codes after a name alone on the first line (LL_StandingPictureMV) do not hide the speaker', () => {
+  const { timeline } = setup();
+  const steps = timeline([
+    ...say(['Rin\\F[rin_shy]\\FH[ON]', 'Is this a shop?']),
+    ...say(['Rin\\F[rin_cross]', 'I am not small!']),
+    ...say(['\\N[1]\\FF[hero]', 'Hello.']), c(0, 0)]);
+  assert.deepEqual(steps.map(s => [s.msg.name, s.msg.text]), [
+    ['Rin', 'Is this a shop?'], ['Rin', 'I am not small!'], ['Harold', 'Hello.']]);
+});
+
 test('plugin control codes after the "Name:" colon do not stop the speaker being read', () => {
   const { timeline } = setup();
   const face = ['Face', 3, 0, 2];
