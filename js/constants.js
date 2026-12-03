@@ -90,6 +90,15 @@ function textTags(str) {
     .replace(/&quot;/gi, '"').replace(/&#39;/g, "'").replace(/&amp;/gi, '&');
 }
 
+// A name for the name box with no placeholder left in it. A tool or plugin may leave a
+// token the game fills in at run time ("[MyName]", "{player}", "%1", "<name>"): it is not a
+// name, so it is dropped, with the spaces around it. Control codes are expanded before this.
+function sanitizeName(str) {
+  return String(str == null ? '' : str)
+    .replace(/\[\s*[A-Za-z_][\w.-]*\s*\]|\{\s*[A-Za-z_][\w.-]*\s*\}|<\s*[A-Za-z_][\w.-]*\s*>|%\d+|%\{[^}]*\}/g, '')
+    .replace(/\s{2,}/g, ' ').trim();
+}
+
 // Anonymous usage count by fixed name (js/analytics.js; no-op until it has loaded, off the
 // public site and with Do Not Track / GPC). Never pass anything built from game data.
 const track = name => (name && typeof countEvent === 'function' ? countEvent(name) : Promise.resolve());

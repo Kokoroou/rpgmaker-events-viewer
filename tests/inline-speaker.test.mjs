@@ -71,3 +71,15 @@ test('an animation below the scene\'s pictures is not its base layer', () => {
   assert.deepEqual([Object.keys(quiet.pics), quiet.anim ?? null], [[], null]);
   assert.deepEqual(Object.keys(first(dress).pics), ['1']);
 });
+
+test('placeholders such as [MyName] never reach the name box', () => {
+  const { run } = setup();
+  const clean = run('sanitizeName');
+  assert.equal(clean('[MyName]'), '');
+  assert.equal(clean('Mira [MyName]'), 'Mira');
+  assert.equal(clean('{player}  Vale'), 'Vale');
+  assert.equal(clean('%1'), '');
+  assert.equal(clean('Mira Vale'), 'Mira Vale');
+  const timeline = run('sceneTimeline')([c(101, 0, ['', 0, 0, 2, '[MyName]']), c(401, 0, ['Hi.'])], () => null);
+  assert.equal(plain(timeline)[0].msg.name, '');
+});

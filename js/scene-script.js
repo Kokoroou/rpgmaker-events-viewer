@@ -1408,7 +1408,7 @@ function sceneMessage(p, lines, st, speakers) {
   return {
     face: p[0] || '', faceIndex: p[1] || 0,
     background: p[2] || 0, position: p[3] == null ? 2 : p[3],
-    name: sceneName(sceneText(name, st).trim()),
+    name: sceneName(sanitizeName(sceneText(name, st))),
     text: sceneText(raw, st).replace(/^\s*\n/, ''),
     popup,
     // A word-wrap plugin of the game (S.autoWrap) wraps long lines there too.
