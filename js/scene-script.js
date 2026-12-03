@@ -1364,6 +1364,17 @@ function sceneSpeakers(list) {
   return set;
 }
 
+// "[Name]" alone on a line (a translation's speaker header): a short name in square
+// brackets, up to three words, none starting in lower case and no sentence punctuation,
+// so a note such as "[Item obtained]" stays text.
+function sceneBracketName(key) {
+  const m = String(key).match(/^[\[［]\s*([^\[\]［］\n]{1,30}?)\s*[\]］]$/);
+  if (!m) return false;
+  const words = m[1].split(/\s+/);
+  return words.length <= 3 && !words.some(w => /^[a-z]/.test(w)) &&
+    !/^[\d\s]+$/.test(m[1]) && !/[.!?…。！？,，、:：;；"“”「」『』()（）<>\\~～♥♡]/.test(m[1]);
+}
+
 // Show Text (101): [faceName, faceIndex, background, position, speakerName (MZ)].
 // flow: the window is there to wrap the text (lines were joined, or the game wraps them
 // itself), so a wide line does not shrink it (Player.fitText).
@@ -1392,10 +1403,10 @@ function sceneMessage(p, lines, st, speakers) {
     raw = raw.slice(br + 1);
   }
   // A speaker alone on the first line: a (coloured) \N[n], a name that opens several
-  // messages of the list, or an actor's name.
+  // messages of the list, an actor's name, or a name in square brackets ("[Name]").
   if (!name && !head && !tag && lines.length > 1) {
     const first = String(lines[0]), key = sceneHeaderKey(first);
-    if (/^\\[Nn]\[\d+\]$/.test(key) || (speakers && speakers.has(key)) || sceneIsActor(key)) {
+    if (/^\\[Nn]\[\d+\]$/.test(key) || (speakers && speakers.has(key)) || sceneIsActor(key) || sceneBracketName(key)) {
       name = first;
       raw = join(lines.slice(1));
       if (typeof locText === 'function') raw = locText(raw);
