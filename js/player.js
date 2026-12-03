@@ -388,6 +388,7 @@ const Player = {
     }
     this.renderPictures(step.pics);
     this.renderMessage(step.msg, step.choices, play);
+    if (this.splitStep(step)) return this.render(i, play);
     if (play) for (const s of step.sounds) this.playOnce(s);
     this.schedule();
   },
@@ -565,6 +566,32 @@ const Player = {
       if (have && need > have) set(Math.max(PLAYER_MIN_FONT, Math.floor(base * have / need * 10) / 10));
     }
     while (t.offsetHeight > PLAYER_TEXT_H && size > PLAYER_MIN_FONT) set(Math.max(PLAYER_MIN_FONT, size - 1));
+  },
+
+  // Text that still does not fit at the smallest font (lines too long for the window wrap
+  // into more rows than it has): the step becomes several steps, each one window full,
+  // like the game's click to go on. The pieces keep the pictures; only the first plays the
+  // sounds and animation, only the last holds the choices. True when the step was split.
+  splitStep(step) {
+    const msg = step.msg, t = this.el.text;
+    if (!msg || msg.scroll || msg.split || this.popup || this.el.msg.hidden || t.offsetHeight <= PLAYER_TEXT_H) return false;
+    const { shown, rest } = this.el, was = [shown.textContent, rest.textContent];
+    rest.textContent = '';   // the typewriter's unseen part would count in the height
+    const chunks = sceneFitChunks(msg.text, text => {
+      shown.textContent = text;
+      return t.offsetHeight <= PLAYER_TEXT_H;
+    });
+    [shown.textContent, rest.textContent] = was;
+    if (chunks.length < 2) { msg.split = true; return false; }
+    const last = chunks.length - 1;
+    const pieces = chunks.map((text, k) => Object.assign({}, step, {
+      msg: Object.assign({}, msg, { text, split: true }),
+      choices: k === last ? step.choices : null,
+      sounds: k === 0 ? step.sounds : [],
+      anim: k === 0 ? step.anim : null,
+    }));
+    this.steps.splice(this.i, 1, ...pieces);
+    return true;
   },
 
   // A balloon message (popup.js): its font and padding, or none of them.
