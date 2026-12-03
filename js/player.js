@@ -69,7 +69,7 @@ const Player = {
       msg: $('pl-msg'), namebox: $('pl-namebox'), face: $('pl-face'), text: $('pl-text'), choices: $('pl-choices'),
       seek: $('pl-seek'), count: $('pl-count'), auto: $('pl-auto'), mute: $('pl-mute'), volume: $('pl-vol'),
       hide: $('pl-hide'), scenePrev: $('pl-scene-prev'), sceneNext: $('pl-scene-next'),
-      full: $('pl-full'), bar: $('pl-bar'),
+      full: $('pl-full'), bar: $('pl-bar'), sr: $('pl-sr'),
     };
     // The text is two spans: what has been typed, and the rest laid out but invisible.
     this.el.shown = document.createElement('span');
@@ -388,6 +388,7 @@ const Player = {
     }
     this.renderPictures(step.pics);
     this.renderMessage(step.msg, step.choices, play);
+    if (this.splitStep(step)) return this.render(i, play);
     if (play) for (const s of step.sounds) this.playOnce(s);
     this.schedule();
   },
@@ -553,20 +554,44 @@ const Player = {
     const css = getComputedStyle(t);
     const base = parseFloat(css.fontSize) || 26, line = parseFloat(css.lineHeight) || 36;
     let size = base;
+    const set = n => {   // the font and its line height always move together
+      size = n;
+      t.style.fontSize = n + 'px';
+      t.style.lineHeight = fontLine(base, line, n) + 'px';
+    };
     if (!flow) {
       t.style.whiteSpace = 'pre';
       const need = t.scrollWidth, have = t.clientWidth;
       t.style.whiteSpace = '';
-      if (have && need > have) {
-        size = Math.max(PLAYER_MIN_FONT, Math.floor(base * have / need * 10) / 10);
-        t.style.fontSize = size + 'px';
-      }
+      if (have && need > have) set(Math.max(PLAYER_MIN_FONT, Math.floor(base * have / need * 10) / 10));
     }
-    while (t.offsetHeight > PLAYER_TEXT_H && size > PLAYER_MIN_FONT) {
-      size = Math.max(PLAYER_MIN_FONT, size - 1);
-      t.style.fontSize = size + 'px';
-      t.style.lineHeight = Math.floor(line * size / base) + 'px';
-    }
+    while (t.offsetHeight > PLAYER_TEXT_H && size > PLAYER_MIN_FONT) set(Math.max(PLAYER_MIN_FONT, size - 1));
+  },
+
+  // Text that still does not fit at the smallest font (lines too long for the window wrap
+  // into more rows than it has): the step becomes several steps, each one window full,
+  // like the game's click to go on. The pieces keep the pictures; only the first plays the
+  // sounds and animation, only the last holds the choices. True when the step was split.
+  splitStep(step) {
+    const msg = step.msg, t = this.el.text;
+    if (!msg || msg.scroll || msg.split || this.popup || this.el.msg.hidden || t.offsetHeight <= PLAYER_TEXT_H) return false;
+    const { shown, rest } = this.el, was = [shown.textContent, rest.textContent];
+    rest.textContent = '';   // the typewriter's unseen part would count in the height
+    const chunks = sceneFitChunks(msg.text, text => {
+      shown.textContent = text;
+      return t.offsetHeight <= PLAYER_TEXT_H;
+    });
+    [shown.textContent, rest.textContent] = was;
+    if (chunks.length < 2) { msg.split = true; return false; }
+    const last = chunks.length - 1;
+    const pieces = chunks.map((text, k) => Object.assign({}, step, {
+      msg: Object.assign({}, msg, { text, split: true }),
+      choices: k === last ? step.choices : null,
+      sounds: k === 0 ? step.sounds : [],
+      anim: k === 0 ? step.anim : null,
+    }));
+    this.steps.splice(this.i, 1, ...pieces);
+    return true;
   },
 
   // A balloon message (popup.js): its font and padding, or none of them.
@@ -603,6 +628,8 @@ const Player = {
     el.msg.className = msg
       ? `pl-pos-${msg.position} pl-bg-${msg.background}${msg.scroll ? ' pl-scroll' : ''}`
       : 'pl-pos-2 pl-bg-2 pl-only-choices';
+    // The face narrows the text, so its class is on before the text is measured (fitText).
+    el.msg.classList.toggle('pl-has-face', !!(msg && msg.face));
     const popup = msg && !msg.scroll && msg.popup || null;
     el.msg.style.height = msg && !msg.scroll && !popup ? PLAYER_MSG_H + 'px' : '';
     this.popup = popup;
@@ -613,10 +640,11 @@ const Player = {
     this.fitText(...this.fitArgs);
     el.namebox.hidden = !(msg && msg.name);
     el.namebox.textContent = (msg && msg.name) || '';
+    // The typed text is for the eyes (aria-hidden): a screen reader gets the whole message at once.
+    el.sr.textContent = msg ? (msg.name ? msg.name + ': ' : '') + msg.text : '';
 
     const face = msg && msg.face;
     el.face.hidden = !face;
-    el.msg.classList.toggle('pl-has-face', !!face);
     if (face) {
       const idx = msg.faceIndex || 0;
       el.face.style.backgroundPosition = `${-(idx % 4) * PLAYER_FACE}px ${-Math.floor(idx / 4) * PLAYER_FACE}px`;

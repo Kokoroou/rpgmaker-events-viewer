@@ -81,6 +81,7 @@ body.pl-open { overflow: hidden; }
 /* Message window, in game pixels */
 #pl-msg { position: absolute; left: 0; right: 0; z-index: 2; padding: 18px 24px; text-shadow: 0 0 4px #000, 1px 1px 2px #000; }
 #pl-text { white-space: pre-wrap; overflow-wrap: anywhere; }
+.pl-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: pre-wrap; }
 .pl-rest { visibility: hidden; }   /* typewriter: the rest of the message keeps its place */
 #pl-msg[hidden], #pl-stage.pl-hide-msg #pl-msg { display: none; }
 #pl-msg.pl-pos-2 { bottom: 0; }
@@ -108,7 +109,8 @@ body.pl-open { overflow: hidden; }
 #pl-face[hidden] { display: none; }
 #pl-namebox {
   position: absolute; left: 0; bottom: 100%; margin-bottom: 6px;
-  padding: 2px 18px; font-size: 24px; line-height: 36px; white-space: nowrap;
+  padding: 2px 18px; font-size: 26px; line-height: 36px; white-space: nowrap;
+  max-width: 100%; box-sizing: border-box; overflow: hidden; text-overflow: ellipsis;   /* a long name stays inside the window */
   background: var(--pl-win); border: 2px solid var(--pl-win-bd); border-radius: 10px;
 }
 #pl-namebox[hidden] { display: none; }
@@ -122,7 +124,7 @@ body.pl-open { overflow: hidden; }
 #pl-msg.pl-pos-0 #pl-choices { top: calc(100% + 8px); bottom: auto; }
 .pl-choice {
   display: block; width: 100%; padding: 4px 16px; text-align: left;
-  font: inherit; font-size: 24px; color: #fff; text-shadow: inherit;
+  font: inherit; font-size: 26px; color: #fff; text-shadow: inherit;
   background: transparent; border: 0; border-radius: 6px; cursor: pointer;
 }
 .pl-choice:hover { background: rgba(255,255,255,.14); }
@@ -179,4 +181,4 @@ body.pl-open { overflow: hidden; }
   .pl-nav { grid-area: nav; justify-self: center; }
 }
 
-.pl-choice-hint { display: block; margin-top: 2px; font-size: 12px; opacity: .65; }
+.pl-choice-hint { display: block; margin-top: 2px; font-size: .7em; line-height: 1.3; opacity: .8; }   /* stage pixels: 18, not 12 (a phone draws the stage at ~45%) */

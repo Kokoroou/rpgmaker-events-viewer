@@ -532,3 +532,20 @@ test('a message with lines a tool wrapped is marked: the window wraps it instead
     [true, '', 'A long line cut by a tool and its end.'], [false, '', 'Two lines\nof the author.'],
     [false, 'Harold', 'One line under a name.']]);
 });
+
+test('sceneFitChunks cuts a text that does not fit into chunks that do, at word boundaries', () => {
+  const { run } = setup();
+  const fn = run('sceneFitChunks'), chunks = (t, f) => plain(fn(t, f));
+  const fits12 = t => t.length <= 12;
+  const out = chunks('alpha beta gamma delta epsilon', fits12);
+  assert.deepEqual(out, ['alpha beta', 'gamma delta', 'epsilon']);
+  assert.ok(out.every(c => c.length <= 12));
+  assert.deepEqual(chunks('short', fits12), ['short']);
+  assert.deepEqual(chunks('', fits12), ['']);
+  // a word wider than the window stays whole, and the loop ends
+  assert.deepEqual(chunks('tiny enormousword tiny', fits12), ['tiny', 'enormousword', 'tiny']);
+  // lines break where the window is full and no blank space starts or ends a chunk
+  assert.deepEqual(chunks('one\ntwo\nthree\nfour', t => t.split('\n').length <= 2), ['one\ntwo', 'three\nfour']);
+  // CJK has no spaces: every character is a boundary
+  assert.deepEqual(chunks('日本語のメッセージ', t => t.length <= 4), ['日本語の', 'メッセー', 'ジ']);
+});
