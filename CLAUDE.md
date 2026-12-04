@@ -155,6 +155,7 @@ The tool never edits or exports game files. In-place dialogue editing and the ma
 - `initCy()` creates the instance once; subsequent renders call `cy.elements().remove()` then `cy.add(elements)` and re-run the dagre layout
 - `cyStyle()` is called on every render and theme change; it returns the full style array including per-node-type `:selected` rules that produce a colored neon underlay glow
 - Node `glowColor` is stored as element data so the underlay color matches each node type
+- **Find in this page** (`#graph-find`, `initFind()` in graph.js): node text is on the canvas, out of the browser's find, so Ctrl/Cmd+F over a drawn page opens this bar (a second press inside it gives the browser's own find). `graphFind(nodes, query)` / `graphFindText(n)` in search.js (no DOM, tested) match the whole node text (not the 120-character label), every word, case and accents ignored; matches get the Cytoscape classes `found` / `found-current`; Enter / Shift+Enter / F3 step, Esc closes; a new render re-runs the query.
 - `VISIBLE_CODES` (constants.js) is a Set of the five parseable command codes; used to quickly detect empty events without full parsing
 
 ## MakerLens look (redesign layer)
