@@ -55,3 +55,24 @@ test('scenes of map events carry their page; events keep where to open them', ()
   assert.deepEqual(r.events[0], { kind: 'map', mapId: 1, evId: 3, name: 'Town guard', where: 'Town' });
   assert.deepEqual(search('shop').events, [{ kind: 'common', evId: 2, name: 'Shop menu', where: 'Common' }]);
 });
+
+test('graph find: whole node text, codes resolved, every word', () => {
+  const run = load(['constants.js', 'parser.js', 'search.js']);
+  run(`var S = { actors: [null, 'Héro'], variables: [], switches: [] }`);
+  const long = 'x'.repeat(200) + ' needle';
+  const nodes = [
+    { id: 'a', type: 'dialogue', speaker: '\\N[1]', lines: ['Hello \\C[2]there', long] },
+    { id: 'b', type: 'choice', choices: ['Yes', 'No way'], hints: [[], ['shown if switch 3 is ON']] },
+    { id: 'c', type: 'condition', label: 'If [Switch 3: Door open]' },
+    { id: 'd', type: 'label', name: 'Start' },
+    { id: 'e', type: 'jump', target: 'Start' },
+  ];
+  const find = q => plain(run('graphFind')(nodes, q));
+  assert.deepEqual(find(''), []);
+  assert.deepEqual(find('needle'), ['a']);            // past the label's 120 characters
+  assert.deepEqual(find('hero there'), ['a']);        // \N[1] resolved, accents and \C[n] ignored
+  assert.deepEqual(find('NO WAY'), ['b']);
+  assert.deepEqual(find('switch 3'), ['b', 'c']);
+  assert.deepEqual(find('start'), ['d', 'e']);
+  assert.deepEqual(find('jump start'), ['e']);
+});

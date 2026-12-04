@@ -166,6 +166,9 @@ function cyStyle() {
       selector: 'edge:selected',
       style: { 'line-color': accent, 'target-arrow-color': accent, 'width': 2 }
     },
+    // Find in this page: every match glows, the current one is outlined too
+    { selector: 'node.found', style: { 'underlay-color': accent, 'underlay-opacity': 0.25, 'underlay-padding': 8 } },
+    { selector: 'node.found-current', style: { 'border-color': accent, 'border-width': 3, 'underlay-opacity': 0.45 } },
   ];
 }
 
@@ -270,7 +273,92 @@ function drawGraph(nodes, edges, plan) {
   }).run();
 
   const seq = renderSeq;
-  setTimeout(() => { if (seq === renderSeq) fitGraph(); }, 50);
+  setTimeout(() => { if (seq === renderSeq) { fitGraph(); findRun(false); } }, 50);
+}
+
+/* ── Find in this page (Ctrl/Cmd+F) ──────────────────── */
+// Node text is drawn on the canvas, so the browser's find cannot see it. Ctrl/Cmd+F over a
+// drawn page opens this bar instead; pressed again inside the bar, the browser's own find
+// opens (for the rest of the page). Matching is graphFind() in search.js: whole node text,
+// every word, case and accents ignored.
+const Find = { ids: [], at: -1 };
+const FIND_MIN_ZOOM = 0.8;
+const findEl = id => document.getElementById(id);
+
+function findOpen() {
+  const bar = findEl('graph-find'), input = findEl('graph-find-input');
+  bar.hidden = false;
+  input.focus();
+  input.select();
+  if (input.value) findRun(false);
+}
+
+function findClose() {
+  findEl('graph-find').hidden = true;
+  Find.ids = []; Find.at = -1;
+  if (cy) cy.nodes().removeClass('found found-current');
+  const c = findEl('cy');
+  if (c) c.focus && c.focus();
+}
+
+// Matches the query against the page on screen; `go` moves to the first match.
+function findRun(go) {
+  const bar = findEl('graph-find');
+  if (!bar || bar.hidden || !cy) return;
+  const q = findEl('graph-find-input').value;
+  Find.ids = graphFind(S.currentNodes, q);
+  Find.at = -1;
+  cy.batch(() => {
+    cy.nodes().removeClass('found found-current');
+    for (const id of Find.ids) cy.getElementById(id).addClass('found');
+  });
+  if (go && Find.ids.length) findStep(1);
+  else findCount();
+}
+
+function findStep(dir) {
+  if (!cy || !Find.ids.length) { findCount(); return; }
+  const n = Find.ids.length;
+  Find.at = Find.at < 0 ? (dir > 0 ? 0 : n - 1) : (Find.at + dir + n) % n;
+  cy.nodes('.found-current').removeClass('found-current');
+  const node = cy.getElementById(Find.ids[Find.at]).addClass('found-current');
+  const z = Math.max(cy.zoom(), FIND_MIN_ZOOM);   // zoomed out on a big page: come close enough to read it
+  cy.stop();
+  cy.animate({ zoom: z, center: { eles: node } }, { duration: 200 });
+  findCount();
+}
+
+function findCount() {
+  const el = findEl('graph-find-count');
+  const q = findEl('graph-find-input').value.trim();
+  const n = Find.ids.length;
+  el.textContent = !q ? '' : !n ? 'No match' : (Find.at < 0 ? n + (n === 1 ? ' match' : ' matches') : `${Find.at + 1} / ${n}`);
+  el.classList.toggle('none', !!q && !n);
+}
+
+// Wires the bar and the shortcut (called once by init()).
+function initFind() {
+  const input = findEl('graph-find-input');
+  if (!input) return;
+  input.addEventListener('input', () => findRun(true));
+  input.addEventListener('keydown', e => {
+    if (e.key === 'Enter') { e.preventDefault(); findStep(e.shiftKey ? -1 : 1); }
+    else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); findClose(); }
+  });
+  findEl('graph-find-next').addEventListener('click', () => findStep(1));
+  findEl('graph-find-prev').addEventListener('click', () => findStep(-1));
+  findEl('graph-find-close').addEventListener('click', findClose);
+  document.addEventListener('keydown', e => {
+    const k = (e.key || '').toLowerCase();
+    if (k === 'f3' && !findEl('graph-find').hidden) { e.preventDefault(); findStep(e.shiftKey ? -1 : 1); return; }
+    if (k !== 'f' || !(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey) return;
+    if (e.target === input) return;                             // second press: the browser's own find
+    if (!cy || !cy.nodes().length) return;                      // nothing drawn: nothing on canvas to find
+    if (!EL.graphView.classList.contains('visible') || !EL.eventPicker.classList.contains('hidden')) return;
+    if (typeof Player !== 'undefined' && Player.el && !Player.el.root.hidden) return;
+    e.preventDefault();
+    findOpen();
+  });
 }
 
 // Fit the page on screen, but never blow a small page up past life size (one node filling the view).

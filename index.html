@@ -249,6 +249,23 @@
         <!-- Cytoscape canvas -->
         <div id="cy"></div>
 
+        <!-- Find in this page (Ctrl/Cmd+F): the canvas text is out of the browser's own find (graph.js) -->
+        <div id="graph-find" role="search" hidden>
+          <svg width="16" height="16" aria-hidden="true"><use href="#i-search"/></svg>
+          <label for="graph-find-input" class="sr-only">Find in this page</label>
+          <input type="search" id="graph-find-input" placeholder="Find in this page" autocomplete="off" spellcheck="false">
+          <span id="graph-find-count" aria-live="polite"></span>
+          <button class="btn-icon" id="graph-find-prev" type="button" title="Previous match (Shift+Enter)" aria-label="Previous match">
+            <svg width="16" height="16" aria-hidden="true" class="flip-y"><use href="#i-down"/></svg>
+          </button>
+          <button class="btn-icon" id="graph-find-next" type="button" title="Next match (Enter)" aria-label="Next match">
+            <svg width="16" height="16" aria-hidden="true"><use href="#i-down"/></svg>
+          </button>
+          <button class="btn-icon" id="graph-find-close" type="button" title="Close (Esc)" aria-label="Close find">
+            <svg width="16" height="16" aria-hidden="true"><use href="#i-x"/></svg>
+          </button>
+        </div>
+
 
         <!-- Zoom controls -->
         <div id="graph-controls">
