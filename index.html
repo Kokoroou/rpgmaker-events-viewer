@@ -58,7 +58,24 @@
 }
 </script>
 <script src="js/lens-gate.js"></script>
-<link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/tokens.css">
+<link rel="stylesheet" href="css/events-tokens.css">
+<link rel="stylesheet" href="css/base.css">
+<link rel="stylesheet" href="css/buttons.css">
+<link rel="stylesheet" href="css/header.css">
+<link rel="stylesheet" href="css/layout.css">
+<link rel="stylesheet" href="css/switch.css">
+<link rel="stylesheet" href="css/sidebar.css">
+<link rel="stylesheet" href="css/setup.css">
+<link rel="stylesheet" href="css/graph.css">
+<link rel="stylesheet" href="css/detail.css">
+<link rel="stylesheet" href="css/states.css">
+<link rel="stylesheet" href="css/overlays.css">
+<link rel="stylesheet" href="css/loader.css">
+<link rel="stylesheet" href="css/feedback.css">
+<link rel="stylesheet" href="css/player.css">
+<link rel="stylesheet" href="css/lens.css">
+<link rel="stylesheet" href="css/lens-events.css">
 <script src="js/theme-init.js"></script>
 <script src="js/analytics.js" defer></script>
 </head>
@@ -589,37 +606,37 @@
 <!-- Folder picking works at once; the graph libraries (vendor/, see js/graph.js) load after the app -->
 <script src="js/preboot.js"></script>
 
-<!-- App -->
-<script src="js/constants.js"></script>
-<script src="js/loc.js"></script>
-<script src="js/translated.js"></script>
-<script src="js/spine.js"></script>
-<script src="js/parser.js"></script>
-<script src="js/state.js"></script>
-<script src="js/graph.js"></script>
-<script src="js/detail.js"></script>
-<script src="js/scenes.js"></script>
-<script src="js/skit.js"></script>
-<script src="js/tachie.js"></script>
-<script src="js/popup.js"></script>
-<script src="js/list-audio.js"></script>
-<script src="js/scene-script.js"></script>
-<script src="js/remote.js"></script>
-<script src="js/handoff.js"></script>
-<script src="js/media.js"></script>
-<script src="js/decrypt-rgssad.js"></script>
-<script src="js/rgss.js"></script>
-<script src="js/save.js"></script>
-<script src="js/xyz.js"></script>
-<script src="js/lcf.js"></script>
-<script src="js/player.js"></script>
-<script src="js/search.js"></script>
-<script src="js/sidebar.js"></script>
-<script src="js/report.js"></script>
-<script src="js/loadui.js"></script>
-<script src="js/loader.js"></script>
-<script src="js/feedback.js"></script>
-<script src="js/app.js"></script>
+<!-- App: deferred (same order, run after parsing and before DOMContentLoaded), so they never hold up the first paint -->
+<script src="js/constants.js" defer></script>
+<script src="js/loc.js" defer></script>
+<script src="js/translated.js" defer></script>
+<script src="js/spine.js" defer></script>
+<script src="js/parser.js" defer></script>
+<script src="js/state.js" defer></script>
+<script src="js/graph.js" defer></script>
+<script src="js/detail.js" defer></script>
+<script src="js/scenes.js" defer></script>
+<script src="js/skit.js" defer></script>
+<script src="js/tachie.js" defer></script>
+<script src="js/popup.js" defer></script>
+<script src="js/list-audio.js" defer></script>
+<script src="js/scene-script.js" defer></script>
+<script src="js/remote.js" defer></script>
+<script src="js/handoff.js" defer></script>
+<script src="js/media.js" defer></script>
+<script src="js/decrypt-rgssad.js" defer></script>
+<script src="js/rgss.js" defer></script>
+<script src="js/save.js" defer></script>
+<script src="js/xyz.js" defer></script>
+<script src="js/lcf.js" defer></script>
+<script src="js/player.js" defer></script>
+<script src="js/search.js" defer></script>
+<script src="js/sidebar.js" defer></script>
+<script src="js/report.js" defer></script>
+<script src="js/loadui.js" defer></script>
+<script src="js/loader.js" defer></script>
+<script src="js/feedback.js" defer></script>
+<script src="js/app.js" defer></script>
 
 </body>
 </html>
