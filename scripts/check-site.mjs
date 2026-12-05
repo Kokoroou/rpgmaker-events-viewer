@@ -6,7 +6,8 @@
 //   2. each page has a CSP that allows 'self' only, plus the GoatCounter pixel in img-src and
 //      the feedback inbox (js/feedback.js) in connect-src;
 //   3. no inline <script> and no on*="" handler attributes (the CSP would block them);
-//   4. every js/*.js is loaded by index.html, and every local src/href (and CSS @import) exists.
+//   4. every js/*.js is loaded by index.html, every local src/href exists, and no stylesheet uses
+//      @import (one more round trip before the first paint: the pages link each css/ file).
 //      Links that leave this tool (`../assets/...`, the MakerLens family on the same origin)
 //      are not checked here; the makerlens repo checks the assembled site;
 //   5. JSON-LD parses, and faq.html's FAQPage entries match its visible questions and answers.
@@ -114,9 +115,7 @@ for (const f of jsFiles) {
 }
 for (const f of readdirSync(join(root, 'css')).filter(f => f.endsWith('.css'))) {
   const css = readFileSync(join(root, 'css', f), 'utf8');
-  for (const m of css.matchAll(/@import\s+(?:url\()?["']?([^"')\s]+)/g)) {
-    if (isLocal(m[1]) && !existsSync(join(root, 'css', target(m[1])))) fail(`css/${f}`, `missing import ${m[1]}`);
-  }
+  if (/@import\b/.test(css)) fail(`css/${f}`, 'uses @import: link the file from the page instead');
 }
 
 // 6. Every rule of the lens layer sits under :root[data-lens] (only .lens-only / .lens-sr helpers may be bare),

@@ -1,6 +1,4 @@
 /* FAQ page (faq.html). Same look as MakerLens Assets' faq.html; only tokens are shared. */
-@import "tokens.css";
-
 body { margin: 0; background: var(--bg); color: var(--t); font: 16px/1.7 var(--font); -webkit-font-smoothing: antialiased; }
 main { max-width: 680px; margin: 0 auto; padding: 40px 16px 64px; }
 h1 { font-size: 2rem; letter-spacing: -.02em; line-height: 1.2; margin: 0 0 12px; }
