@@ -67,6 +67,33 @@ function screenFromPlugins(text) {
   return size;
 }
 
+// The message font size a Yanfly plugin sets (YEP_MessageCore's wins over
+// YEP_CoreEngine's, as in the game), or 0.
+function messageFontFromPlugins(text) {
+  let list;
+  try { list = JSON.parse(text.slice(text.indexOf('['), text.lastIndexOf(']') + 1)); }
+  catch { return 0; }
+  const size = name => {
+    const p = list.find(p => p && p.status && p.name === name);
+    return (p && p.parameters && +p.parameters['Font Size']) || 0;
+  };
+  return size('YEP_MessageCore') || size('YEP_CoreEngine');
+}
+
+// How much smaller than usual the message window is drawn. It is made for MV's 624 px
+// high screen and a font of 26: on a low screen of a game with a smaller font it would
+// cover almost half of the pictures, so it shrinks with that font, but not below 0.8: a
+// standing picture is drawn to end behind the window, and its cut edge must stay there.
+const MESSAGE_FONT = 26, LOW_SCREEN = 540, MESSAGE_MIN_SCALE = 0.8;
+function messageScale(screen) {
+  const font = screen && screen.font;
+  return font && font < MESSAGE_FONT && screen.height < LOW_SCREEN ? Math.max(font / MESSAGE_FONT, MESSAGE_MIN_SCALE) : 1;
+}
+
+// The line height that goes with a font size: the game's own ratio (26 px font on 36 px
+// lines) kept whenever the text is made smaller, so a shrunk message is not left loose.
+function fontLine(base, line, size) { return Math.floor(line * size / base); }
+
 // The stage size a picture shows, or null to keep `stage` ({width, height, guess}).
 // Only when the screen size is a guess (MV's default: no System.json size, no plugin
 // we could read; VX / VX Ace's 544×416, which a script may resize): a picture at the top-left corner clearly wider than that and about
@@ -139,10 +166,12 @@ const Media = {
   screen: null,        // Promise<{width, height, guess?}> (guess: MV's default, nothing read)
   grown: null,         // the screen size a picture showed (stageFromPicture), for the whole game
   urls: new Map(),     // 'img/pictures/name' → Promise<blob URL | null>
+  spines: new Map(),   // skeleton file → Promise<{data, atlas, images} | null> (spine.js)
 
   reset(root, system) {
     for (const p of this.urls.values()) p.then(u => { if (u) URL.revokeObjectURL(u); });
     this.urls = new Map();
+    this.spines = new Map();
     this.root = root;
     this.key = (system && system.encryptionKey) || '';
     this.rm2k = !!(system && system.engine === 'rm2k');
@@ -151,8 +180,12 @@ const Media = {
     this.screen = adv && adv.screenWidth
       ? Promise.resolve(adv.screenGuess
         ? { width: adv.screenWidth, height: adv.screenHeight, guess: true }
-        : { width: adv.screenWidth, height: adv.screenHeight })
-      : this.text('js/plugins.js').then(t => (t && screenFromPlugins(t)) || { ...SCREEN_MV, guess: true });
+        : { width: adv.screenWidth, height: adv.screenHeight, ...(adv.fontSize && { font: adv.fontSize }) })
+      : this.text('js/plugins.js').then(t => {
+        const screen = (t && screenFromPlugins(t)) || { ...SCREEN_MV, guess: true };
+        const font = t ? messageFontFromPlugins(t) : 0;
+        return font ? { ...screen, font } : screen;
+      });
   },
 
   async find(path, exts) {
@@ -196,6 +229,31 @@ const Media = {
       })());
     }
     return this.urls.get(key);
+  },
+
+  // A PictureSpine skeleton: img/spines/<name>.json, its .atlas and the atlas's pages.
+  spine(name) {
+    if (!this.spines.has(name)) {
+      this.spines.set(name, (async () => {
+        try {
+          const json = await this.text(`img/spines/${name}.json`);
+          const text = await this.text(`img/spines/${name}.atlas`);
+          if (!json || !text) return null;
+          const atlas = spineAtlas(text), images = {};
+          const folder = `img/spines/${name}`.replace(/\/[^/]*$/, '');
+          for (const page of atlas.pages) {
+            const url = await this.url(folder, page.replace(/\.png$/i, ''), IMAGE_EXTS);
+            if (!url) return null;
+            const img = new Image();
+            img.src = url;
+            await img.decode();
+            images[page] = img;
+          }
+          return { data: JSON.parse(json), atlas, images };
+        } catch { return null; }
+      })());
+    }
+    return this.spines.get(name);
   },
 
   image(folder, name) { return this.url(folder, name, IMAGE_EXTS); },

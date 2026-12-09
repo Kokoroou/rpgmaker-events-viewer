@@ -225,7 +225,12 @@ async function loadFiles(files, id, guard, name) {
   });
   S.actors       = Array.isArray(actors) ? actors.map(a => (a && a.name) || '') : [];
   S.actorStart   = Array.isArray(actors) ? actors.map(a => a ? { name: a.name || '', classId: a.classId || 0, equips: Array.isArray(a.equips) ? a.equips : [] } : null) : [];
+  // Placeholder actors ("For Protagonist Name"): the start-up common event sets the real name.
+  S.actorDb      = S.actors.slice();
+  const dflt = sceneDefaultNames(cevs, S.actorDb);
+  for (const id of Object.keys(dflt)) { S.actors[id] = dflt[id]; if (S.actorStart[id]) S.actorStart[id].name = dflt[id]; }
   S.party        = (system && Array.isArray(system.partyMembers)) ? system.partyMembers : [];
+  S.startMapId   = (system && system.startMapId) || 0;
   S.variables    = (system && system.variables) || [];
   S.switches     = (system && system.switches)  || [];
   S.commonEvents = cevs ? parseCommonEvents(cevs) : [];
@@ -250,8 +255,44 @@ async function loadFiles(files, id, guard, name) {
     S.loc = null;
     // TRP_Skit stand-up portraits: the plugin settings, read once (skit.js).
     S.skit = null;
+    S.ll = null;
+    S.newlineCode = false;   // "\n" in a text is a line break (UsableCarriageReturn)
+    S.autoWrap = false;      // the game wraps long message lines itself (Phileas_TextWrap)
+    S.spine = null;         // PictureSpine's skeleton files (spine.js)
+    S.msgPopup = null;      // MessageWindowPopup's balloon messages (popup.js)
+    S.galvPop = null;       // GALV_MessageStyles' \pop[…] balloons (popup.js)
+    S.menuCommons = null;   // common events a menu plugin runs in a menu screen (scenes.js)
+    S.tachie = false;       // Saba_Tachie's conversations are scenes (scenes.js)
+    S.msgRows = 0;          // lines of the message window (messageRows, scenes.js)
+    S.listAudio = null;     // sound plugins that name files by an id (list-audio.js)
+    S.troops = null;        // battle events: they tell which switches only mean "in battle"
+    if (!engine && !lcf) Media.text('data/Troops.json').then(t => { if (t && id === current) S.troops = troopLists(t); });
     Media.text('js/plugins.js').then(t => {
-      if (id !== current || !t || t.indexOf('TRP_Skit') < 0) return;
+      if (id !== current || !t) return;
+      // LL_StandingPictureMV: pictures named by control codes in the messages.
+      if (t.indexOf('LL_StandingPictureMV') >= 0) {
+        S.ll = llConfig(t);
+        if (S.ll && typeof renderSidebar === 'function') renderSidebar();   // more scenes now
+      }
+      if (/"name":\s*"UsableCarriageReturn",\s*"status":\s*true/.test(t)) {
+        S.newlineCode = true;
+        if (typeof redrawPage === 'function') redrawPage();
+      }
+      if (/"name":\s*"[^"]*Phileas_TextWrap",\s*"status":\s*true/.test(t)) S.autoWrap = true;
+      if (t.indexOf('PictureSpine') >= 0) S.spine = spineConfig(t);
+      if (t.indexOf('MessageWindowPopup') >= 0) S.msgPopup = popupConfig(t);
+      if (/galv_messagestyles/i.test(t)) S.galvPop = galvConfig(t);
+      if (t.indexOf('MenuCommonEvent') >= 0) S.menuCommons = menuCommonIds(t);
+      if (t.indexOf('SH_Play') >= 0) {
+        S.listAudio = listAudioConfig(t);
+        if (S.listAudio) listAudioLoad(S.listAudio, path => Media.text(path));
+      }
+      S.msgRows = messageRows(t);
+      if (tachieEnabled(t)) {
+        S.tachie = true;
+        if (typeof renderSidebar === 'function') renderSidebar();   // more scenes now
+      }
+      if (t.indexOf('TRP_Skit') < 0) return;
       const cfg = skitConfig(t);
       if (!cfg) return;
       S.skit = cfg;

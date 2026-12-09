@@ -22,11 +22,39 @@ function resolveTextCodes(str) {
   if (typeof locText === 'function') str = locText(str);   // plugin text keys (loc.js)
   if (!str || typeof S === 'undefined') return str ? textTags(str) : '';
   return textTags(str)
-    .replace(/\\[Nn]\[(\d+)\]/g, (_, n) => S.actors[+n] || `\\N[${n}]`)
+    .replace(/\\[Nn]\[(\d+)\]/g, (_, n) => parserName(S.actors[+n]) || `\\N[${n}]`)
     .replace(/\\[Vv]\[(\d+)\]/g, (_, n) => {
       const name = S.variables[+n];
       return name ? `${name}(${n})` : `\\V[${n}]`;
     });
+}
+
+// A name in a translated game (translated.js).
+function parserName(name) { return name && typeof translatedName === 'function' ? translatedName(name) : name; }
+
+// MPP_ChoiceEX writes a choice's rule inside its text: "if(cond)" hides it when false,
+// "en(cond)" greys it out; cond reads switches as s[n] and variables as v[n].
+// Returns the text without the rules and a plain-words hint for each.
+function choiceParts(str) {
+  const hints = [];
+  const text = String(str == null ? '' : str).replace(/\s*\b(if|en)\(([^)]*)\)/g, (_, kind, cond) => {
+    hints.push((kind === 'if' ? 'shown if ' : 'enabled if ') + choiceCondition(cond));
+    return '';
+  }).trim();
+  return { text, hints };
+}
+
+function choiceCondition(cond) {
+  const hasS = typeof S !== 'undefined';
+  const name = (list, n, word) => (hasS && list && list[n]) || `${word} #${n}`;
+  const bare = cond.trim().match(/^(!?)\s*s\[(\d+)\]$/);
+  if (bare) return `${name(hasS && S.switches, +bare[2], 'switch')} is ${bare[1] ? 'OFF' : 'ON'}`;
+  const words = { '==': ' = ', '===': ' = ', '!=': ' ≠ ', '!==': ' ≠ ', '>=': ' ≥ ', '<=': ' ≤ ', '<': ' < ', '>': ' > ', '&&': ' and ', '||': ' or ' };
+  return cond.trim()
+    .replace(/\bs\[(\d+)\]/g, (_, n) => name(hasS && S.switches, +n, 'switch'))
+    .replace(/\bv\[(\d+)\]/g, (_, n) => name(hasS && S.variables, +n, 'variable'))
+    .replace(/\s*(===?|!==?|>=|<=|<|>|&&|\|\|)\s*/g, (_, op) => words[op])
+    .replace(/\s+/g, ' ');
 }
 
 // Parse a single event page command list → { nodes, edges }
@@ -68,7 +96,7 @@ function parseEventPage(list, prefix) {
 
         case CMD.SHOW_TEXT_CFG: {
           const id = nid();
-          const speaker = (cmd.parameters && cmd.parameters[4]) || '';
+          const speaker = parserName(sanitizeName((cmd.parameters && cmd.parameters[4]) || ''));
           const faceFile = (cmd.parameters && cmd.parameters[0]) || '';
           const listStart = i;
           const lines = [];
@@ -84,8 +112,9 @@ function parseEventPage(list, prefix) {
         case CMD.SHOW_CHOICES: {
           const id = nid();
           const allChoices = (cmd.parameters && cmd.parameters[0]) || [];
-          const choices = allChoices.filter(c => c !== '');
-          add({ id, type: 'choice', choices });
+          const choices = allChoices.filter(c => c !== '').map(c => choiceParts(c).text);
+          const hints = allChoices.filter(c => c !== '').map(c => choiceParts(c).hints);
+          add({ id, type: 'choice', choices, hints });
           i++;
           const ends = [];
 
@@ -95,7 +124,7 @@ function parseEventPage(list, prefix) {
             if (c.code === CMD.WHEN_CHOICE && c.indent === indent) {
               const ci    = c.parameters[0];
               // Index into the unfiltered list: a blank choice before this one must not shift it.
-              const clabel = allChoices[ci] || c.parameters[1] || `Choice ${ci + 1}`;
+              const clabel = choiceParts(allChoices[ci] || c.parameters[1] || '').text || `Choice ${ci + 1}`;
               i++;
               const sub = parseBlock(i, indent + 1);
               i = sub.nextIdx;
@@ -181,10 +210,12 @@ function parseMapJson(json, mapId, mapInfos) {
   const events = [];
   for (const ev of (json.events || [])) {
     if (!ev) continue;
-    const pages = (ev.pages || []).map((page, pi) => ({
-      pageIndex: pi,
-      list: page.list || [],
-    }));
+    const pages = (ev.pages || []).map((page, pi) => {
+      const out = { pageIndex: pi, trigger: page.trigger, list: page.list || [] };
+      const c = page.conditions;
+      if (c && c.switch1Valid) out.switchId = c.switch1Id;   // its first condition switch
+      return out;
+    });
     events.push({ id: ev.id, name: ev.name || `EV${ev.id}`, x: ev.x, y: ev.y, pages });
   }
   return { mapId, mapName, events };

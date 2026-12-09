@@ -77,6 +77,22 @@ test('stageFromPicture grows a guessed screen only to a screen-shaped picture', 
   assert.equal(f(null, 1024, 768), null);
 });
 
+test('a low screen with a small message font gets a smaller message window', () => {
+  const { run } = setup([]);
+  const js = list => `var $plugins =\n${JSON.stringify(list)};\n`;
+  const plugin = (name, size, status = true) => ({ name, status, parameters: { 'Font Size': size } });
+  const font = list => run('messageFontFromPlugins')(js(list));
+  assert.equal(font([plugin('YEP_CoreEngine', '18')]), 18);
+  assert.equal(font([plugin('YEP_CoreEngine', '18'), plugin('YEP_MessageCore', '24')]), 24);
+  assert.equal(font([plugin('YEP_CoreEngine', '18', false), plugin('OtherPlugin', '12')]), 0);
+  const scale = run('messageScale');
+  assert.equal(scale({ width: 600, height: 400, font: 24 }), 24 / 26);
+  assert.equal(scale({ width: 600, height: 400, font: 18 }), 0.8);
+  assert.equal(scale({ width: 600, height: 400 }), 1);
+  assert.equal(scale({ width: 816, height: 624, font: 18 }), 1);
+  assert.equal(scale({ width: 600, height: 400, font: 28 }), 1);
+});
+
 test('pictureFrames reads a sprite sheet\'s [CxR] from the picture name', () => {
   const { run } = setup([]);
   const f = name => { const r = run('pictureFrames')(name); return r && { ...r }; };
@@ -141,4 +157,12 @@ test('treeRoot lists only the folders on the way to a file', async () => {
   run('Media.reset(treeRoot(__fs, __node), {})');
   assert.match(await run(`Media.image('img/pictures', 'a')`), /^blob:/);
   assert.deepEqual(listed.sort(), ['', 'img/', 'img/pictures/']);
+});
+
+test('fontLine keeps the game ratio (26 px font, 36 px line) when text shrinks', () => {
+  const { run } = setup([]);
+  const line = run('fontLine');
+  assert.equal(line(26, 36, 26), 36);
+  assert.equal(line(26, 36, 20), 27);
+  assert.equal(line(26, 36, 16), 22);
 });

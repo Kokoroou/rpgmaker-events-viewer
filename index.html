@@ -11,22 +11,22 @@
      called only when the user taps a star or presses Send (js/feedback.js).
      The page makes no network requests with game data. -->
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://makerlens.goatcounter.com; connect-src 'self' https://feedback.kokoroou.workers.dev https://*.workers.dev; media-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
-<title>RPG Maker Event Viewer — 2000 to MZ, Graph &amp; Scenes | MakerLens</title>
-<meta name="description" content="Free online RPG Maker event viewer. See the dialogue, choices, conditions and switches of any 2000/2003, XP, VX, VX Ace, MV or MZ game as a flow graph, right in your browser. No project, no install, files never uploaded.">
+<title>RPG Maker Event Viewer — Flow Graph &amp; Scenes | MakerLens</title>
+<meta name="description" content="Read an RPG Maker game’s dialogue, choices, switches and conditions as a flow graph and play its scenes. For 2000, 2003, XP, VX, VX Ace, MV and MZ. Free.">
 <meta name="keywords" content="RPG Maker event viewer, RPG Maker MV event flow, RPG Maker MZ events, common events viewer, RPG Maker switches, RPG Maker dialogue tree">
 <link rel="canonical" href="https://makerlens.kokoroou.com/events/"> <!-- nosemgrep: html.security.audit.missing-integrity.missing-integrity -- a canonical URL, not a fetched resource -->
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="MakerLens">
 <meta property="og:url" content="https://makerlens.kokoroou.com/events/">
-<meta property="og:title" content="RPG Maker Event Viewer — 2000 to MZ, Graph &amp; Scenes | MakerLens">
-<meta property="og:description" content="See the event flow of any RPG Maker 2000/2003, XP, VX, VX Ace, MV or MZ game as a node graph. Runs in your browser — your files are never uploaded.">
+<meta property="og:title" content="RPG Maker Event Viewer — Flow Graph &amp; Scenes | MakerLens">
+<meta property="og:description" content="Read an RPG Maker game’s dialogue, choices, switches and conditions as a flow graph and play its scenes. For 2000, 2003, XP, VX, VX Ace, MV and MZ. Free.">
 <meta property="og:image" content="https://makerlens.kokoroou.com/events/og-image.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="MakerLens Events — RPG Maker events as a flow graph, in your browser">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="RPG Maker Event Viewer — 2000 to MZ, Graph &amp; Scenes | MakerLens">
-<meta name="twitter:description" content="See the event flow of any RPG Maker 2000/2003, XP, VX, VX Ace, MV or MZ game as a node graph. Free, browser-based, files never uploaded.">
+<meta name="twitter:title" content="RPG Maker Event Viewer — Flow Graph &amp; Scenes | MakerLens">
+<meta name="twitter:description" content="Read an RPG Maker game’s dialogue, choices, switches and conditions as a flow graph and play its scenes. For 2000, 2003, XP, VX, VX Ace, MV and MZ. Free.">
 <meta name="twitter:image" content="https://makerlens.kokoroou.com/events/og-image.png">
 <meta name="twitter:image:alt" content="MakerLens Events — RPG Maker events as a flow graph, in your browser">
 <!-- Structured data. The @id values are shared with the MakerLens landing page and
@@ -58,7 +58,24 @@
 }
 </script>
 <script src="js/lens-gate.js"></script>
-<link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/tokens.css">
+<link rel="stylesheet" href="css/events-tokens.css">
+<link rel="stylesheet" href="css/base.css">
+<link rel="stylesheet" href="css/buttons.css">
+<link rel="stylesheet" href="css/header.css">
+<link rel="stylesheet" href="css/layout.css">
+<link rel="stylesheet" href="css/switch.css">
+<link rel="stylesheet" href="css/sidebar.css">
+<link rel="stylesheet" href="css/setup.css">
+<link rel="stylesheet" href="css/graph.css">
+<link rel="stylesheet" href="css/detail.css">
+<link rel="stylesheet" href="css/states.css">
+<link rel="stylesheet" href="css/overlays.css">
+<link rel="stylesheet" href="css/loader.css">
+<link rel="stylesheet" href="css/feedback.css">
+<link rel="stylesheet" href="css/player.css">
+<link rel="stylesheet" href="css/lens.css">
+<link rel="stylesheet" href="css/lens-events.css">
 <script src="js/theme-init.js"></script>
 <script src="js/analytics.js" defer></script>
 </head>
@@ -249,6 +266,23 @@
         <!-- Cytoscape canvas -->
         <div id="cy"></div>
 
+        <!-- Find in this page (Ctrl/Cmd+F): the canvas text is out of the browser's own find (graph.js) -->
+        <div id="graph-find" role="search" hidden>
+          <svg width="16" height="16" aria-hidden="true"><use href="#i-search"/></svg>
+          <label for="graph-find-input" class="sr-only">Find in this page</label>
+          <input type="search" id="graph-find-input" placeholder="Find in this page" autocomplete="off" spellcheck="false">
+          <span id="graph-find-count" aria-live="polite"></span>
+          <button class="btn-icon" id="graph-find-prev" type="button" title="Previous match (Shift+Enter)" aria-label="Previous match">
+            <svg width="16" height="16" aria-hidden="true" class="flip-y"><use href="#i-down"/></svg>
+          </button>
+          <button class="btn-icon" id="graph-find-next" type="button" title="Next match (Enter)" aria-label="Next match">
+            <svg width="16" height="16" aria-hidden="true"><use href="#i-down"/></svg>
+          </button>
+          <button class="btn-icon" id="graph-find-close" type="button" title="Close (Esc)" aria-label="Close find">
+            <svg width="16" height="16" aria-hidden="true"><use href="#i-x"/></svg>
+          </button>
+        </div>
+
 
         <!-- Zoom controls -->
         <div id="graph-controls">
@@ -299,15 +333,34 @@
     <div class="about-section">
       <div class="about-section-title">How to use</div>
       <ol class="about-list">
-        <li>Click <strong>Open Folder</strong> and select the game's main folder (the one next to <code>Game.exe</code>) or its <code>data/</code> folder.</li>
-        <li>Pick a map from the sidebar, then click an event to view its command flow as a node graph.</li>
-        <li>Use the page tabs to switch between event pages. Click any node to see its full content in the inspector.</li>
-        <li>Common Events are listed below the maps in the sidebar.</li>
-        <li>Type in the search box at the top of the sidebar (or press <strong>/</strong>) to find scenes and events by name.</li>
-        <li>Scenes (pictures with dialogue) are listed at the top of the sidebar and marked on the event cards: press <strong>Play</strong> in the toolbar to play them like in the game (Space plays and pauses, F goes full screen).</li>
+        <li>Click <strong>Open Folder</strong> and pick the game's main folder.</li>
+        <li>Pick a map or common event in the sidebar, then an event: its commands show as a graph. Click a node for its full text.</li>
+        <li>Press <strong>Play</strong> to watch the scenes (pictures with dialogue) as in the game.</li>
       </ol>
+      <p class="about-more">Questions? Read the <a href="faq.html">FAQ</a>.</p>
       <p class="about-more">Want the game's images and music? Open <a href="https://makerlens.kokoroou.com/assets/">MakerLens Assets</a>.</p>
-      <p class="about-more">Questions? Read the <a href="faq.html">FAQ</a>: which folder to open, what the graph shows, privacy.</p>
+    </div>
+
+    <div class="about-section">
+      <div class="about-section-title">Keyboard shortcuts</div>
+      <dl class="about-keys">
+        <dt><kbd>/</kbd></dt><dd>Search scenes and events</dd>
+        <dt><kbd>Esc</kbd></dt><dd>Clear the search, close the player or a dialog</dd>
+      </dl>
+      <div class="about-keys-title">In the scene player</div>
+      <dl class="about-keys">
+        <dt><kbd>Space</kbd><span class="k-or">or</span><kbd>K</kbd></dt><dd>Auto play on / off</dd>
+        <dt><kbd>→</kbd><span class="k-or">or</span><kbd>L</kbd></dt><dd>Next line</dd>
+        <dt><kbd>←</kbd><span class="k-or">or</span><kbd>J</kbd></dt><dd>Previous line</dd>
+        <dt><span class="k-combo"><kbd>Shift</kbd>+<kbd>→</kbd></span><span class="k-or">or</span><span class="k-combo"><kbd>Shift</kbd>+<kbd>N</kbd></span></dt><dd>Next scene</dd>
+        <dt><span class="k-combo"><kbd>Shift</kbd>+<kbd>←</kbd></span><span class="k-or">or</span><span class="k-combo"><kbd>Shift</kbd>+<kbd>P</kbd></span></dt><dd>Previous scene</dd>
+        <dt><kbd>1</kbd><span class="k-or">to</span><kbd>9</kbd></dt><dd>Pick a choice</dd>
+        <dt><kbd>F</kbd></dt><dd>Full screen</dd>
+        <dt><kbd>M</kbd></dt><dd>Mute on / off</dd>
+        <dt><kbd>↑</kbd></dt><dd>Volume up</dd>
+        <dt><kbd>↓</kbd></dt><dd>Volume down</dd>
+        <dt><kbd>C</kbd><span class="k-or">or</span><kbd>H</kbd></dt><dd>Hide / show the dialogue</dd>
+      </dl>
     </div>
 
     <div class="about-section">
@@ -339,7 +392,7 @@
       </div>
       <div class="note-row">
         <svg width="18" height="18" aria-hidden="true"><use href="#i-info"/></svg>
-        <span><strong>Open source</strong> (MIT) by <a href="https://github.com/Kokoroou">Trương Tuấn Anh</a> · <a href="https://github.com/Kokoroou/rpgmaker-events-viewer">Source on GitHub</a> · <a href="https://github.com/Kokoroou/makerlens/discussions" rel="noopener">Discussions</a></span>
+        <span><strong>Open source</strong> (MIT): <a href="https://github.com/Kokoroou/rpgmaker-events-viewer">GitHub</a> · <a href="https://github.com/Kokoroou/makerlens/discussions" rel="noopener">Discussions</a></span>
       </div>
     </div>
   </div>
@@ -475,10 +528,11 @@
       <div id="pl-stage">
         <div id="pl-pics"></div>
         <div id="pl-fade"></div>
+        <div id="pl-sr" class="pl-sr" aria-live="polite" aria-atomic="true"></div>
         <div id="pl-msg" hidden>
           <div id="pl-namebox" hidden></div>
           <div id="pl-face" hidden></div>
-          <div id="pl-text"></div>
+          <div id="pl-text" aria-hidden="true"></div>
           <div id="pl-choices" role="group" aria-label="Choices" hidden></div>
         </div>
       </div>
@@ -552,32 +606,37 @@
 <!-- Folder picking works at once; the graph libraries (vendor/, see js/graph.js) load after the app -->
 <script src="js/preboot.js"></script>
 
-<!-- App -->
-<script src="js/constants.js"></script>
-<script src="js/loc.js"></script>
-<script src="js/parser.js"></script>
-<script src="js/state.js"></script>
-<script src="js/graph.js"></script>
-<script src="js/detail.js"></script>
-<script src="js/scenes.js"></script>
-<script src="js/skit.js"></script>
-<script src="js/scene-script.js"></script>
-<script src="js/remote.js"></script>
-<script src="js/handoff.js"></script>
-<script src="js/media.js"></script>
-<script src="js/decrypt-rgssad.js"></script>
-<script src="js/rgss.js"></script>
-<script src="js/save.js"></script>
-<script src="js/xyz.js"></script>
-<script src="js/lcf.js"></script>
-<script src="js/player.js"></script>
-<script src="js/search.js"></script>
-<script src="js/sidebar.js"></script>
-<script src="js/report.js"></script>
-<script src="js/loadui.js"></script>
-<script src="js/loader.js"></script>
-<script src="js/feedback.js"></script>
-<script src="js/app.js"></script>
+<!-- App: deferred (same order, run after parsing and before DOMContentLoaded), so they never hold up the first paint -->
+<script src="js/constants.js" defer></script>
+<script src="js/loc.js" defer></script>
+<script src="js/translated.js" defer></script>
+<script src="js/spine.js" defer></script>
+<script src="js/parser.js" defer></script>
+<script src="js/state.js" defer></script>
+<script src="js/graph.js" defer></script>
+<script src="js/detail.js" defer></script>
+<script src="js/scenes.js" defer></script>
+<script src="js/skit.js" defer></script>
+<script src="js/tachie.js" defer></script>
+<script src="js/popup.js" defer></script>
+<script src="js/list-audio.js" defer></script>
+<script src="js/scene-script.js" defer></script>
+<script src="js/remote.js" defer></script>
+<script src="js/handoff.js" defer></script>
+<script src="js/media.js" defer></script>
+<script src="js/decrypt-rgssad.js" defer></script>
+<script src="js/rgss.js" defer></script>
+<script src="js/save.js" defer></script>
+<script src="js/xyz.js" defer></script>
+<script src="js/lcf.js" defer></script>
+<script src="js/player.js" defer></script>
+<script src="js/search.js" defer></script>
+<script src="js/sidebar.js" defer></script>
+<script src="js/report.js" defer></script>
+<script src="js/loadui.js" defer></script>
+<script src="js/loader.js" defer></script>
+<script src="js/feedback.js" defer></script>
+<script src="js/app.js" defer></script>
 
 </body>
 </html>

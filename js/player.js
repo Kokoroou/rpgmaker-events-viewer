@@ -3,7 +3,7 @@
    at the game's screen size (scaled to fit), the controls run along the bottom.
    Each step of the timeline (scene-script.js) is one message with the pictures and
    music of that moment. Keys follow YouTube: k / Space: play-pause (auto play),
-   → / l / Enter / a click: next line, ← / j: back, Shift+N / Shift+P: next / previous scene,
+   → / l / a click: next line, ← / j: back, Shift+N / Shift+P: next / previous scene,
    f: full screen, m: mute, ↑ / ↓: volume, c: hide the dialogue (captions), Esc: close.
    Full screen (and a phone held sideways) lays the controls over the scene and hides them
    after PLAYER_IDLE without input, like a video player; the button also turns a phone to
@@ -22,8 +22,11 @@
 const PLAYER_PREF_KEY = 'mle-player';      // { vol, muted } of this viewer (never sent)
 const PLAYER_FACE = 144;                   // face graphics: 4×2 cells of 144px
 const PLAYER_MSG_H = 180;                  // message window: 4 lines, like the game
+const PLAYER_TEXT_H = 144;                 // its text: 4 lines of 36px
+const PLAYER_MIN_FONT = 16;                // smallest font a long message may shrink to (fitText)
 const PLAYER_WPM = 300;                    // reading speed: typing and auto play
 const PLAYER_HOLD = 2000;                  // auto play: time to read / look at the CG once a message is shown (ms)
+const PLAYER_TOP_MARGIN = 260;              // room beside the stage that takes the title (topBar)
 const PLAYER_IDLE = 3000;                  // full screen: the controls fade out after this long without input (ms)
 // A phone held sideways: the scene takes the whole screen, controls over it.
 const PLAYER_SIDEWAYS = window.matchMedia ? matchMedia('(orientation: landscape) and (max-height: 500px)') : null;
@@ -48,7 +51,7 @@ const Player = {
   W: SCREEN_MV.width, H: SCREEN_MV.height,
   screen: null,             // the game's screen size once Media.screen is in ({width, height, guess?})
   imgs: new Map(),          // picture id → <img>
-  loops: { bgm: null, bgs: null },   // { name, audio, token }
+  loops: { bgm: null, bgs: null, bgs2: null, bgs5: null },   // { name, audio, token }; bgs2, bgs5: extra BGS lines
   oneShots: new Set(),               // SE / ME playing now (each tagged with its kind)
   me: null,                          // the ME playing now: the BGM waits for it, like the game
   soundGen: 0,                       // bumped on every step change: late loads of old sounds stay silent
@@ -66,7 +69,7 @@ const Player = {
       msg: $('pl-msg'), namebox: $('pl-namebox'), face: $('pl-face'), text: $('pl-text'), choices: $('pl-choices'),
       seek: $('pl-seek'), count: $('pl-count'), auto: $('pl-auto'), mute: $('pl-mute'), volume: $('pl-vol'),
       hide: $('pl-hide'), scenePrev: $('pl-scene-prev'), sceneNext: $('pl-scene-next'),
-      full: $('pl-full'), bar: $('pl-bar'),
+      full: $('pl-full'), bar: $('pl-bar'), sr: $('pl-sr'),
     };
     // The text is two spans: what has been typed, and the rest laid out but invisible.
     this.el.shown = document.createElement('span');
@@ -123,6 +126,7 @@ const Player = {
     const cont = !!opts.cont && !this.el.root.hidden;
     const auto = cont && this.auto;
     this.stop(cont);
+    holdGraph(true);   // the page behind is laid out once the player closes (graph.js)
     this.list = entry.list;
     this.steps = sceneTimeline(entry.list, playerCommon, { mapId: entry.mapId, evId: entry.evId });
     this.missing = new Set();
@@ -138,10 +142,12 @@ const Player = {
       this.screen = null;
       const start = Media.grown || SCREEN_MV;
       this.setStage(start.width, start.height);
+      this.setMessageScale(1);
       if (Media.screen) Media.screen.then(s => {
         if (this.el.root.hidden) return;
         this.screen = s.guess && Media.grown ? Media.grown : s;
         this.setStage(this.screen.width, this.screen.height);
+        this.setMessageScale(messageScale(this.screen));
         for (const img of this.imgs.values()) this.grow(img);
       });
     }
@@ -163,6 +169,7 @@ const Player = {
     this.el.root.hidden = true;
     this.el.root.classList.remove('pl-ov', 'pl-idle', 'pl-full');
     document.body.classList.remove('pl-open');
+    holdGraph(false);
     if (this.lastFocus && this.lastFocus.focus) this.lastFocus.focus();
     if (typeof Feedback !== 'undefined') Feedback.noteUse();   // a main feature used (js/feedback.js)
   },
@@ -175,7 +182,7 @@ const Player = {
     this.stopTyping();
     this.setAuto(false);
     if (cont) return;
-    for (const k of ['bgm', 'bgs']) this.setLoop(k, null);
+    for (const k in this.loops) this.setLoop(k, null);
     this.stopOneShots();
     for (const img of this.imgs.values()) img.remove();
     this.imgs.clear();
@@ -187,14 +194,24 @@ const Player = {
     this.el.stage.style.width = this.W + 'px';
     this.el.stage.style.height = this.H + 'px';
     this.fit();
+    this.placePopup();
+  },
+
+  // A smaller message window (messageScale), its name box and choices with it. The text
+  // gets a different width, so it is fitted again. A balloon keeps the game's own font.
+  setMessageScale(k) {
+    this.msgScale = k;
+    this.el.msg.style.zoom = k === 1 || this.popup ? '' : k;
+    if (!this.el.msg.hidden && this.fitArgs) this.fitText(...this.fitArgs);
   },
 
   // Scale the stage (game pixels) to the space between the top bar and the controls, or to
   // the whole screen when the controls lie over it (full screen, phone sideways).
   fit() {
     if (!this.el || this.el.root.hidden) return;
-    const box = this.el.main.getBoundingClientRect();
     const ov = this.overlay();
+    this.topBar(ov);
+    const box = this.el.main.getBoundingClientRect();
     const side = ov ? 0 : box.width > 700 ? 128 : 16;
     const s = Math.max(0.1, Math.min((box.width - side) / this.W, (box.height - (ov ? 0 : 16)) / this.H));
     this.el.frame.style.width = Math.floor(this.W * s) + 'px';
@@ -202,10 +219,24 @@ const Player = {
     this.el.stage.style.transform = `scale(${s})`;
   },
 
+  // A wide window leaves room beside the stage: the title and close button move there
+  // (.pl-tall) and the stage gets the top bar's height too.
+  topBar(ov) {
+    const root = this.el.root, top = root.querySelector('.pl-top');
+    const box = this.el.main.getBoundingClientRect();
+    const h = box.height + (ov || root.classList.contains('pl-tall') ? 0 : top.offsetHeight);
+    const margin = (box.width - this.W * Math.min((box.width - 128) / this.W, (h - 16) / this.H)) / 2;
+    const tall = !ov && margin >= PLAYER_TOP_MARGIN;
+    root.classList.toggle('pl-tall', tall);
+    if (tall) root.style.setProperty('--pl-margin', Math.floor(margin) + 'px');
+  },
+
   note() {
     const n = [];
     if (!this.steps.length) n.push('Nothing to play: no messages or pictures in this scene.');
     else if (!Media.root) n.push('Pictures and sound need the game folder (open it instead of data/).');
+    else if (this.steps.some(s => s.live2d)) n.push('Live2D characters are not drawn.');
+    else if (this.steps.some(s => s.standee)) n.push('Some stand pictures are not drawn.');
     else if (this.missing.size) n.push(`${this.missing.size} file${this.missing.size > 1 ? 's' : ''} not found`);
     this.el.note.textContent = n.join(' ');
     this.el.note.title = [...this.missing].join('\n');
@@ -347,6 +378,7 @@ const Player = {
     this.el.fade.classList.toggle('on', !!step.fade);
     this.setLoop('bgm', step.bgm);
     this.setLoop('bgs', step.bgs);
+    for (const n of [2, 5]) this.setLoop('bgs' + n, step.lines && step.lines[n]);   // list-audio.js
     for (let k = i + 1; k <= i + 3 && k < this.steps.length; k++) this.preload(this.steps[k]);
     if (play && step.anim) {
       this.el.msg.hidden = true;
@@ -356,6 +388,7 @@ const Player = {
     }
     this.renderPictures(step.pics);
     this.renderMessage(step.msg, step.choices, play);
+    if (this.splitStep(step)) return this.render(i, play);
     if (play) for (const s of step.sounds) this.playOnce(s);
     this.schedule();
   },
@@ -364,7 +397,7 @@ const Player = {
     const names = new Set();
     for (const id in step.pics) names.add(step.pics[id].name);
     for (const f of step.anim || []) for (const id in f.pics) names.add(f.pics[id].name);
-    for (const n of names) Media.image('img/pictures', n);
+    for (const n of names) if (!n.startsWith('spine:')) Media.image('img/pictures', n);
   },
 
   // One animation frame, then wait as long as the game does (1/60 s per frame).
@@ -405,23 +438,27 @@ const Player = {
     for (const id of Object.keys(pics).sort((a, b) => a - b)) {
       const p = pics[id];
       let img = this.imgs.get(id);
+      if (img && !!p.spine !== img.classList.contains('pl-spine')) { img.remove(); img = null; }
       if (!img) {
-        img = document.createElement('img');
-        img.className = 'pl-pic';
-        img.alt = '';
-        img.draggable = false;
-        img.addEventListener('load', () => { this.frame(img); this.grow(img); });
+        img = document.createElement(p.spine ? 'div' : 'img');
+        img.className = p.spine ? 'pl-pic pl-spine' : 'pl-pic';
+        if (!p.spine) {
+          img.alt = '';
+          img.draggable = false;
+          img.addEventListener('load', () => { this.frame(img); this.grow(img); });
+        }
         this.imgs.set(id, img);
       }
       this.el.pics.appendChild(img);   // keeps picture-number order
-      if (img.dataset.name !== p.name) {
+      if (p.spine) this.renderSpine(img, p);
+      else if (img.dataset.name !== p.name) {
         img.dataset.name = p.name;
         img.removeAttribute('src');
         img.style.visibility = 'hidden';
-        Media.image('img/pictures', p.name).then(u => {
+        Media.image(p.dir || 'img/pictures', p.name).then(u => {
           if (img.dataset.name !== p.name) return;
           if (u) { img.src = u; img.style.visibility = ''; }
-          else if (!p.skit) this.miss('img/pictures/' + p.name);   // a portrait layer may simply not exist
+          else if (!p.skit) this.miss((p.dir || 'img/pictures') + '/' + p.name);   // a portrait layer may simply not exist
         });
       }
       img.dataset.origin = p.origin;
@@ -439,11 +476,44 @@ const Player = {
       } else if (!pictureFrames(p.name)) {
         img.style.width = img.style.height = img.style.objectFit = '';
       }
-      img.style.opacity = p.opacity / 255;
+      img.style.opacity = p.opacity / 255 * (p.spine ? (p.spine.visible ? p.spine.color[3] : 0) : 1);
       img.style.mixBlendMode = ['normal', 'plus-lighter', 'multiply', 'screen'][p.blend] || 'normal';
       const d = animate && p.dur ? p.dur / 60 : 0;
       img.style.transition = d ? `left ${d}s linear, top ${d}s linear, transform ${d}s linear, opacity ${d}s linear` : '';
     }
+  },
+
+  // A Spine character (spine.js): a box at the picture's place holding a canvas with the
+  // pose, drawn off screen first so a change of expression does not blink.
+  renderSpine(box, p) {
+    const sp = p.spine, k = Math.min(1, Math.max(Math.abs(p.sx), Math.abs(p.sy)) / 100 * 1.5) || 1;
+    const key = spineKey(sp) + k;
+    box.dataset.name = p.name;
+    if (box.dataset.key === key) { this.placeSpine(box, sp); return; }
+    box.dataset.key = key;
+    Media.spine(spineFile(S.spine, sp.skeleton)).then(asset => {
+      if (box.dataset.key !== key) return;
+      if (!asset) { box.textContent = ''; this.miss('img/spines/' + sp.skeleton); return; }
+      const pose = spinePose(asset.data, asset.atlas, sp);
+      const fit = Math.min(k, 4096 / Math.max(1, pose.w, pose.h));
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.max(1, Math.round(pose.w * fit));
+      canvas.height = Math.max(1, Math.round(pose.h * fit));
+      spineDraw(canvas.getContext('2d'), pose, asset.images, fit);
+      canvas.style.width = pose.w + 'px';
+      canvas.style.height = pose.h + 'px';
+      box.dataset.x = pose.x;
+      box.dataset.y = pose.y;
+      box.textContent = '';
+      box.appendChild(canvas);
+      this.placeSpine(box, sp);
+    });
+  },
+
+  // setOffset / setScale, in the picture's own units.
+  placeSpine(box, sp) {
+    const canvas = box.firstChild;
+    if (canvas) canvas.style.transform = `translate(${sp.x}px, ${sp.y}px) scale(${sp.sx}, ${sp.sy}) translate(${box.dataset.x}px, ${box.dataset.y}px)`;
   },
 
   // A sprite sheet ("Name[CxR]", pictureFrames) shows its first frame: the <img> is one
@@ -472,23 +542,109 @@ const Player = {
     this.setStage(s.width, s.height);
   },
 
+  // The author broke the lines for the game's font, narrower than this page's: a line
+  // that would wrap is shown smaller (down to PLAYER_MIN_FONT) so the breaks hold. Joined
+  // lines (flow, scene-script.js) are there to be wrapped, so their width shrinks nothing.
+  // Either way a text taller than the window gets smaller, its line height with it, until
+  // it is inside.
+  fitText(on, flow) {
+    const t = this.el.text;
+    t.style.fontSize = t.style.lineHeight = '';
+    if (!on) return;
+    const css = getComputedStyle(t);
+    const base = parseFloat(css.fontSize) || 26, line = parseFloat(css.lineHeight) || 36;
+    let size = base;
+    const set = n => {   // the font and its line height always move together
+      size = n;
+      t.style.fontSize = n + 'px';
+      t.style.lineHeight = fontLine(base, line, n) + 'px';
+    };
+    if (!flow) {
+      t.style.whiteSpace = 'pre';
+      const need = t.scrollWidth, have = t.clientWidth;
+      t.style.whiteSpace = '';
+      if (have && need > have) set(Math.max(PLAYER_MIN_FONT, Math.floor(base * have / need * 10) / 10));
+    }
+    while (t.offsetHeight > PLAYER_TEXT_H && size > PLAYER_MIN_FONT) set(Math.max(PLAYER_MIN_FONT, size - 1));
+  },
+
+  // Text that still does not fit at the smallest font (lines too long for the window wrap
+  // into more rows than it has): the step becomes several steps, each one window full,
+  // like the game's click to go on. The pieces keep the pictures; only the first plays the
+  // sounds and animation, only the last holds the choices. True when the step was split.
+  splitStep(step) {
+    const msg = step.msg, t = this.el.text;
+    if (!msg || msg.scroll || msg.split || this.popup || this.el.msg.hidden || t.offsetHeight <= PLAYER_TEXT_H) return false;
+    const { shown, rest } = this.el, was = [shown.textContent, rest.textContent];
+    rest.textContent = '';   // the typewriter's unseen part would count in the height
+    const chunks = sceneFitChunks(msg.text, text => {
+      shown.textContent = text;
+      return t.offsetHeight <= PLAYER_TEXT_H;
+    });
+    [shown.textContent, rest.textContent] = was;
+    if (chunks.length < 2) { msg.split = true; return false; }
+    const last = chunks.length - 1;
+    const pieces = chunks.map((text, k) => Object.assign({}, step, {
+      msg: Object.assign({}, msg, { text, split: true }),
+      choices: k === last ? step.choices : null,
+      sounds: k === 0 ? step.sounds : [],
+      anim: k === 0 ? step.anim : null,
+    }));
+    this.steps.splice(this.i, 1, ...pieces);
+    return true;
+  },
+
+  // A balloon message (popup.js): its font and padding, or none of them.
+  stylePopup() {
+    const msg = this.el.msg, p = this.popup, s = msg.style;
+    msg.classList.toggle('pl-popup', !!p);
+    msg.classList.remove('pl-below');
+    s.zoom = p || !this.msgScale || this.msgScale === 1 ? '' : this.msgScale;
+    s.fontSize = p ? p.font + 'px' : '';
+    s.lineHeight = p ? p.line + 'px' : '';
+    s.padding = p ? p.padding + 'px' : '';
+    s.left = s.top = '';
+  },
+
+  // The balloon is as big as its lines (the typewriter keeps the rest's place), so its
+  // place is known once they are in.
+  placePopup() {
+    const msg = this.el.msg, p = this.popup;
+    if (!p || msg.hidden) return;
+    const name = this.el.namebox;
+    const at = popupPlace(p, msg.offsetWidth, msg.offsetHeight, this.W, this.H, name.hidden ? 0 : name.offsetHeight + 6);
+    msg.style.left = at.left + 'px';
+    msg.style.top = at.top + 'px';
+    msg.classList.toggle('pl-below', at.below);
+  },
+
   // type: the message types itself out (moving forward).
   renderMessage(msg, choices, type) {
     const el = this.el;
-    el.msg.hidden = !msg && !choices;
+    // A message with no text, face or name (a bare wait for a click) draws no window, as in the game.
+    const blank = msg && !choices && !String(msg.text).trim() && !msg.face && !msg.name;
+    el.msg.hidden = (!msg && !choices) || !!blank;
     if (el.msg.hidden) return;
     el.msg.className = msg
       ? `pl-pos-${msg.position} pl-bg-${msg.background}${msg.scroll ? ' pl-scroll' : ''}`
       : 'pl-pos-2 pl-bg-2 pl-only-choices';
-    el.msg.style.height = msg && !msg.scroll ? PLAYER_MSG_H + 'px' : '';
+    // The face narrows the text, so its class is on before the text is measured (fitText).
+    el.msg.classList.toggle('pl-has-face', !!(msg && msg.face));
+    const popup = msg && !msg.scroll && msg.popup || null;
+    el.msg.style.height = msg && !msg.scroll && !popup ? PLAYER_MSG_H + 'px' : '';
+    this.popup = popup;
+    this.stylePopup();
     el.shown.textContent = msg ? msg.text : '';
     el.rest.textContent = '';
+    this.fitArgs = [!!(msg && !msg.scroll && !popup), !!(msg && msg.flow)];
+    this.fitText(...this.fitArgs);
     el.namebox.hidden = !(msg && msg.name);
     el.namebox.textContent = (msg && msg.name) || '';
+    // The typed text is for the eyes (aria-hidden): a screen reader gets the whole message at once.
+    el.sr.textContent = msg ? (msg.name ? msg.name + ': ' : '') + msg.text : '';
 
     const face = msg && msg.face;
     el.face.hidden = !face;
-    el.msg.classList.toggle('pl-has-face', !!face);
     if (face) {
       const idx = msg.faceIndex || 0;
       el.face.style.backgroundPosition = `${-(idx % 4) * PLAYER_FACE}px ${-Math.floor(idx / 4) * PLAYER_FACE}px`;
@@ -511,6 +667,13 @@ const Player = {
         b.type = 'button';
         b.className = 'pl-choice' + (k === choices.chosen ? ' chosen' : '');
         b.textContent = t || `Choice ${k + 1}`;
+        const h = choices.hints && choices.hints[k];
+        if (h && h.length) {
+          const small = document.createElement('small');
+          small.className = 'pl-choice-hint';
+          small.textContent = h.join('; ');
+          b.appendChild(small);
+        }
         b.title = k < 9 ? `Key ${k + 1}` : '';
         b.addEventListener('click', e => { e.stopPropagation(); this.choose(k); });
         el.choices.appendChild(b);
@@ -518,6 +681,7 @@ const Player = {
     }
     if (type && msg && !msg.scroll && msg.text.trim()) this.startTyping(msg.text, !!choices);
     else el.choices.hidden = !choices;
+    this.placePopup();
   },
 
   /* ── Typewriter: the message appears at reading speed (PLAYER_WPM) ── */
@@ -578,9 +742,10 @@ const Player = {
     if (!a) return;
     const slot = { name: a.name, spec: a, audio: null };
     this.loops[kind] = slot;
-    Media.audio('audio/' + kind, a.name).then(u => {
+    const folder = 'audio/' + kind.replace(/\d$/, '');
+    Media.audio(folder, a.name).then(u => {
       if (this.loops[kind] !== slot) return;
-      if (!u) return this.miss(`audio/${kind}/${a.name}`);
+      if (!u) return this.miss(`${folder}/${a.name}`);
       slot.audio = this.makeAudio(u, slot.spec);
       slot.audio.loop = true;
       if (!(kind === 'bgm' && this.me)) slot.audio.play().catch(() => {});
@@ -591,10 +756,11 @@ const Player = {
   // until it ends (AudioManager.playMe). Stop SE (251) arrives as { stop: true }.
   playOnce(s) {
     if (s.stop) return this.stopOneShots('se');
-    const gen = this.soundGen;
-    Media.audio('audio/' + s.kind, s.name).then(u => {
+    if (s.kind === 'voice') this.stopOneShots('voice');
+    const gen = this.soundGen, folder = 'audio/' + (s.dir || s.kind);
+    Media.audio(folder, s.name).then(u => {
       if (this.el.root.hidden || gen !== this.soundGen) return;
-      if (!u) return this.miss(`audio/${s.kind}/${s.name}`);
+      if (!u) return this.miss(`${folder}/${s.name}`);
       const a = this.makeAudio(u, s);
       a.dataset.kind = s.kind;
       if (s.kind === 'me') {
@@ -682,7 +848,7 @@ const Player = {
 
   // Keys of a video player (YouTube): k / Space play-pause, → ← (l j) one line, Shift+N /
   // Shift+P a scene, f full screen, m mute, ↑ ↓ volume, c the dialogue (captions).
-  // A / H, the player's first keys, still work.
+  // H, the player's first key for the dialogue, still works.
   onKey(e) {
     if (!this.el || this.el.root.hidden) return;
     if (e.target === this.el.volume || e.target === this.el.seek) { if (e.key !== 'Escape') return; }
@@ -694,14 +860,11 @@ const Player = {
     else if (k === 'Escape') { if (this.pseudoFull) this.exitFull(); else this.close(); }
     else if (e.shiftKey && (k === 'ArrowRight' || low === 'n')) this.toScene(1);
     else if (e.shiftKey && (k === 'ArrowLeft' || low === 'p')) this.toScene(-1);
-    else if (k === ' ' || low === 'k' || low === 'a') {
+    else if (k === ' ' || low === 'k') {
       if (k === ' ' && onButton) return;   // the button's own action
       this.setAuto(!this.auto);
     }
-    else if (k === 'ArrowRight' || low === 'l' || k === 'Enter' || k === 'PageDown') {
-      if (k === 'Enter' && onButton) return;
-      this.next();
-    }
+    else if (k === 'ArrowRight' || low === 'l' || k === 'PageDown') this.next();
     else if (k === 'ArrowLeft' || low === 'j' || k === 'PageUp') this.back();
     else if (k === 'ArrowUp' || k === 'ArrowDown') this.nudgeVolume(k === 'ArrowUp' ? 0.05 : -0.05);
     else if (k === 'Home') this.go(0);
@@ -710,7 +873,7 @@ const Player = {
     else if (low === 'm') this.setMuted(!this.muted);
     else if (low === 'c' || low === 'h') this.setHideMsg(!this.hideMsg);
     else if (/^[1-9]$/.test(k) && this.steps[this.i] && this.steps[this.i].choices) this.choose(+k - 1);
-    else if (k === 'Tab') used = false;
+    else if (k === 'Tab' || k === 'Enter') used = false;   // Enter presses the focused button (a choice)
     if (used) { e.preventDefault(); e.stopPropagation(); }
   },
 

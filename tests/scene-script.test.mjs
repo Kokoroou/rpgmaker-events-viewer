@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { c, load, plain } from './helpers.mjs';
 
 function setup(commons = {}) {
-  const run = load(['constants.js', 'scenes.js', 'scene-script.js']);
+  const run = load(['constants.js', 'parser.js', 'scenes.js', 'scene-script.js']);
   run(`var S = { actors: ['', 'Harold'], variables: [], switches: [], commonEvents: [], maps: new Map() }`);
   run('globalThis').__commons = commons;
   const timeline = list => plain(run('sceneTimeline')(list, id => commons[id] || null));
@@ -322,4 +322,268 @@ test('message lines that end in a space are joined, other line ends stay', () =>
   const { timeline } = setup();
   const s = timeline(say(['Ann', '"The quick brown fox jumps over ', 'the lazy dog and ', 'runs away."', 'Next line.']));
   assert.equal(s[0].msg.text, ['Ann', '"The quick brown fox jumps over the lazy dog and runs away."', 'Next line.'].join('\n'));
+});
+
+test('a picture that slides in from beyond the right edge is shown for one message only', () => {
+  const { timeline } = setup();
+  const steps = timeline([
+    pic(1, 'girl', 400, 10),
+    c(231, 0, [11, 'badge', 0, 0, 800, 350, 100, 100, 255, 0]), c(232, 0, [11, 0, 0, 0, 580, 350, 100, 100, 255, 0, 10, false]),
+    ...say(['One']), ...say(['Two']), ...say(['Three']), c(0, 0),
+  ]);
+  assert.deepEqual(steps.map(s => Object.keys(s.pics)), [['1', '11'], ['1'], ['1']]);
+});
+
+test('a picture moved in from the left, shown inside the screen or only settling in place stays', () => {
+  const { timeline } = setup();
+  const steps = timeline([
+    c(231, 0, [2, 'a', 0, 0, -300, 0, 100, 100, 255, 0]), c(232, 0, [2, 0, 0, 0, 0, 0, 100, 100, 255, 0, 10, false]),
+    c(231, 0, [3, 'b', 0, 0, 700, 0, 100, 100, 255, 0]), c(232, 0, [3, 0, 0, 0, 500, 0, 100, 100, 255, 0, 10, false]),
+    c(231, 0, [4, 'panel', 0, 0, 800, 0, 100, 100, 255, 0]), c(232, 0, [4, 0, 0, 0, 770, 0, 100, 100, 255, 0, 30, false]),
+    ...say(['One']), ...say(['Two']), c(0, 0),
+  ]);
+  assert.deepEqual(steps.map(s => Object.keys(s.pics)), [['2', '3', '4'], ['2', '3', '4']]);
+});
+
+test('choices come without their rules, which come as hints', () => {
+  const { timeline } = setup();
+  const [step] = timeline([c(102, 0, [['A', 'en(s[1])B'], -1, -1, 1, 1]), c(402, 0, [0, 'A']), c(402, 0, [1, 'B']), c(404, 0)]);
+  assert.deepEqual(step.choices.items, ['A', 'B']);
+  assert.deepEqual(step.choices.hints, [[], ['enabled if switch #1 is ON']]);
+});
+
+test('setName in a script changes the name the dialogue shows', () => {
+  const { run, timeline } = setup();
+  run(`S.actors = ['', 'Harold', 'Generic Name']; S.actorDb = S.actors.slice(); S.actorStart = [null, { name: 'Harold', classId: 1, equips: [] }, { name: 'Generic Name', classId: 1, equips: [] }]`);
+  const steps = timeline([
+    c(355, 0, ['var n = $dataActors[1].name']), c(655, 0, ['$gameActors.actor(2).setName("Guard")']),
+    ...say(['\\N[2] sees \\N[1].']),
+    c(355, 0, ['$gameActors.actor(2).setName($dataActors[1].name);']),
+    ...say(['\\N[2] again.']),
+  ]);
+  assert.deepEqual(lines(steps), ['Guard sees Harold.', 'Harold again.']);
+});
+
+test('start-up common events give placeholder actors their default name from Actors.json', () => {
+  const { run } = setup();
+  run(`S.actorDb = ['', 'Hero', 'For Name Change', 'Mage']`);
+  const names = plain(run('sceneDefaultNames')([
+    null,
+    { id: 2, list: [c(355, 0, ['var a = $dataActors[1].name']), c(655, 0, ['$gameActors.actor(2).setName(a)']), c(655, 0, ['$gameActors.actor(9).setName("Guard")'])] },
+    { id: 3, list: [c(355, 0, ['$gameActors.actor(2).setName($dataActors[3].name)'])] },
+  ], run('S.actorDb')));
+  assert.deepEqual(names, { 2: 'Hero' });
+});
+
+test('a speaker header padded with spaces and a sentence end followed by a space keep their line break', () => {
+  const { timeline } = setup();
+  const steps = timeline([
+    ...say(['【Name】                    ', 'First line', 'wrapped by a tool and ', 'joined', 'Done. ', 'Next']),
+  ]);
+  assert.deepEqual(steps.map(s => s.msg.name), ['Name']);
+  assert.deepEqual(lines(steps), ['First line\nwrapped by a tool and joined\nDone. \nNext']);
+});
+
+test('a scene that only shows the upper stand-up layers gets the body from the game\'s dress event, with the starting values', () => {
+  const { run, timeline } = setup();
+  const at = (indent, cmd) => ({ ...cmd, indent });
+  const dress = [
+    c(111, 0, [1, 22, 0, 0, 0]), at(1, pic(1, 'dress_nude')), c(0, 1), c(411, 0),
+    c(111, 1, [1, 22, 0, 1, 0]), at(2, pic(1, 'dress_princess')), c(0, 2), c(411, 1),
+    c(111, 2, [1, 22, 0, 2, 0]), at(3, pic(1, 'dress_school')), c(0, 3), c(412, 2), c(412, 1), c(412, 0),
+  ];
+  run(`S.startMapId = 3; S.commonEvents = [{ id: 7, name: 'x', list: ${JSON.stringify(dress)} }];
+       S.maps.set(3, { mapId: 3, mapName: 'start', events: [{ id: 1, pages: [
+         { trigger: 0, list: [{ code: 122, indent: 0, parameters: [22, 22, 0, 0, 2] }] },
+         { trigger: 4, list: [{ code: 122, indent: 0, parameters: [22, 22, 0, 0, 1] }, { code: 121, indent: 0, parameters: [5, 5, 0] }] }] }] })`);
+  const steps = timeline([pic(2, 'face', 860), ...say(['Hello']), c(0, 0)]);
+  assert.deepEqual(Object.keys(steps[0].pics).sort(), ['1', '2']);
+  assert.equal(steps[0].pics[1].name, 'dress_princess');
+  // a scene that shows the layer itself is left alone
+  const own = timeline([pic(1, 'bg'), ...say(['Hi']), c(0, 0)]);
+  assert.equal(own[0].pics[1].name, 'bg');
+});
+
+test('a 【Name】 header becomes the speaker name', () => {
+  const { timeline } = setup();
+  const steps = timeline([...say(['【King】  ', 'Hello there.']), ...say(['【Queen】Hi.']), ...say(['No header.']), c(0, 0)]);
+  assert.deepEqual(steps.map(s => [s.msg.name, s.msg.text]), [['King', 'Hello there.'], ['Queen', 'Hi.'], ['', 'No header.']]);
+});
+
+test('a message with no text stays a step (a wait for a click) with an empty text', () => {
+  const { timeline } = setup();
+  const steps = timeline([pic(1, 'map'), ...say(['']), pic(1, 'map2'), ...say(['']), c(0, 0)]);
+  assert.deepEqual(steps.map(s => [s.msg.text, s.msg.name, s.msg.face]), [['', '', ''], ['', '', '']]);
+  assert.equal(steps[1].pics[1].name, 'map2');
+});
+
+test('Live2D plugin commands mark the steps: the player says those characters are not drawn', () => {
+  const { timeline } = setup();
+  const steps = timeline([...say(['Before']), c(356, 0, ['Live2d model show FR 1']), ...say(['After']), c(0, 0)]);
+  assert.deepEqual(steps.map(s => s.live2d), [false, true]);
+});
+
+test('a 【Name】 header after a colour code, and a dress event that a switch would skip', () => {
+  const { run, timeline } = setup();
+  const done = [c(111, 0, [0, 5, 0]), c(0, 1), c(411, 0), c(231, 1, [1, 'body', 0, 0, 0, 0, 100, 100, 255, 0]), c(231, 1, [1, 'body2', 0, 0, 0, 0, 100, 100, 255, 0]), c(231, 1, [1, 'body3', 0, 0, 0, 0, 100, 100, 255, 0]), c(0, 1), c(412, 0)];
+  run(`S.startMapId = 3; S.commonEvents = [{ id: 7, name: 'x', list: ${JSON.stringify(done)} }];
+       S.maps.set(3, { mapId: 3, mapName: 's', events: [{ id: 1, pages: [{ trigger: 4, list: [{ code: 121, indent: 0, parameters: [5, 5, 0] }] }] }] })`);
+  const steps = timeline([pic(2, 'face'), ...say(['\\C[17]【King】', '\\C[0]Hello.']), c(0, 0)]);
+  assert.equal(steps[0].msg.name, 'King');
+  assert.equal(steps[0].msg.text, 'Hello.');
+  assert.ok(steps[0].pics[1]);
+});
+
+test('a "Name:" first line in a message with a face becomes the speaker name', () => {
+  const { timeline } = setup();
+  const face = ['Face', 3, 0, 2];
+  const steps = timeline([
+    ...say(['Ann:', 'Hello there.'], 0, face),
+    ...say(['Ann:', 'Two lines,', 'here.'], 0, face),
+    ...say(['Note:', 'No face, so it stays text.']),
+    ...say(['Ready now: go', 'Second.'], 0, face),
+    c(0, 0)]);
+  assert.deepEqual(steps.map(s => [s.msg.name, s.msg.text]), [
+    ['Ann', 'Hello there.'], ['Ann', 'Two lines,\nhere.'],
+    ['', 'Note:\nNo face, so it stays text.'], ['', 'Ready now: go\nSecond.']]);
+});
+
+test('alternatives on unknown switches that show the same picture slot do not pile up', () => {
+  const { timeline } = setup();
+  const alt = (sw, base, extra) => [
+    c(111, 0, [0, sw, 0]),
+    { ...pic(4, base), indent: 1 },
+    ...(extra ? [{ ...extra, indent: 1 }] : []),
+    c(0, 1), c(412, 0),
+  ];
+  const steps = timeline([
+    ...alt(61, 'base_a', pic(5, 'skill_a')), ...alt(62, 'base_b', pic(6, 'skill_b')), ...alt(63, 'base_c'),
+    ...say(['Fight']), c(0, 0),
+  ]);
+  const last = steps[steps.length - 1];
+  assert.deepEqual(Object.keys(last.pics), ['4']);
+  assert.equal(last.pics[4].name, 'base_c');
+});
+
+test('branches on unknown switches that show different slots still add up as layers', () => {
+  const { timeline } = setup();
+  const steps = timeline([
+    c(111, 0, [0, 71, 0]), { ...pic(2, 'outfit'), indent: 1 }, c(0, 1), c(412, 0),
+    c(111, 0, [0, 72, 0]), { ...pic(3, 'face'), indent: 1 }, c(0, 1), c(412, 0),
+    ...say(['Hi']), c(0, 0),
+  ]);
+  assert.deepEqual(Object.keys(steps[0].pics).sort(), ['2', '3']);
+});
+
+test('a name alone on the first line of a message becomes the speaker name', () => {
+  const { timeline } = setup();
+  const steps = timeline([
+    ...say(['Guard', 'Halt.']), ...say(['Guard', 'Who goes there?']), ...say(['Just one line.']),
+    ...say(['\\C[23]\\N[1]\\C[0]','It is me.']), ...say(['Not repeated', 'a line.']), c(0, 0)]);
+  assert.deepEqual(steps.map(s => [s.msg.name, s.msg.text]), [
+    ['Guard', 'Halt.'], ['Guard', 'Who goes there?'], ['', 'Just one line.'], ['Harold', 'It is me.'], ['', 'Not repeated\na line.']]);
+});
+
+test('picture codes after a name alone on the first line (LL_StandingPictureMV) do not hide the speaker', () => {
+  const { timeline } = setup();
+  const steps = timeline([
+    ...say(['Rin\\F[rin_shy]\\FH[ON]', 'Is this a shop?']),
+    ...say(['Rin\\F[rin_cross]', 'I am not small!']),
+    ...say(['\\N[1]\\FF[hero]', 'Hello.']), c(0, 0)]);
+  assert.deepEqual(steps.map(s => [s.msg.name, s.msg.text]), [
+    ['Rin', 'Is this a shop?'], ['Rin', 'I am not small!'], ['Harold', 'Hello.']]);
+});
+
+test('a name in square brackets alone on the first line becomes the speaker name', () => {
+  const { timeline } = setup();
+  const steps = timeline([
+    ...say(['\\C[2] [Clerk] \\C[0]', 'Sorry, we are closed.']),
+    ...say(['[Old Man]', 'Hm.']),
+    ...say(['[Item obtained]', 'A key.']),
+    ...say(['[Wait...]', 'Nothing.']),
+    ...say(['\\C[2][守衛(41)]\\C[0]', 'Halt.']), ...say(['[Guard (old)]', 'Hm.']), c(0, 0)]);
+  assert.deepEqual(steps.map(s => [s.msg.name, s.msg.text]), [
+    ['Clerk', 'Sorry, we are closed.'], ['Old Man', 'Hm.'],
+    ['', '[Item obtained]\nA key.'], ['', '[Wait...]\nNothing.'],
+    ['守衛(41)', 'Halt.'], ['Guard (old)', 'Hm.']]);
+});
+
+test('a "[Name] @tag > text" header on the first line becomes the speaker name', () => {
+  const { timeline } = setup();
+  const steps = timeline([
+    ...say(['\\>\\c[14][MIRA] @Mira_en\\c[0]\\< \\>> Look at this. \\< \\>', 'Is it any good? \\<']),
+    ...say(['[MIRA] @Mira_en', 'Hm.']),
+    ...say(['[Tom] Hello there.']), ...say(['[Tom] Again.']),
+    ...say(['[Note] Once only.']),
+    ...say(['[Item obtained] > A key.']), c(0, 0)]);
+  assert.deepEqual(steps.map(s => [s.msg.name, s.msg.text]), [
+    ['MIRA', 'Look at this.  \nIs it any good? '], ['MIRA', 'Hm.'],
+    ['Tom', 'Hello there.'], ['Tom', 'Again.'],
+    ['', '[Note] Once only.'], ['', '[Item obtained] > A key.']]);
+});
+
+test('plugin control codes after the "Name:" colon do not stop the speaker being read', () => {
+  const { timeline } = setup();
+  const face = ['Face', 3, 0, 2];
+  const steps = timeline([
+    ...say(['Ann:\\m[5]\\z[012]', 'Hello there.', 'Second.'], 0, face),
+    ...say(['Ann: \\.\\|', 'Again.'], 0, face),
+    ...say(['Ann:\\m[5] but more', 'Stays text.'], 0, face),
+    c(0, 0)]);
+  assert.deepEqual(steps.map(s => [s.msg.name, s.msg.text]), [
+    ['Ann', 'Hello there.\nSecond.'], ['Ann', 'Again.'],
+    ['', 'Ann: but more\nStays text.']]);
+});
+
+test('a "Name:" first line without a face is the speaker when the name says so or opens two messages', () => {
+  const { timeline } = setup();
+  const steps = timeline([
+    ...say(['\\C[8]\\N[1]:\\C[0]', 'Coloured actor.']), ...say(['\\N[1]\'s Cousin: ', 'An actor in the name.']),
+    ...say(['\\C[5]Oracle:\\C[0]', 'A colour of her own.']), ...say(['Harold:', 'An actor\'s name.']),
+    ...say(['Guard:', 'Halt.']), ...say(['Guard:', 'Who goes there?']),
+    ...say(['Note:', 'A heading stays text.']), ...say(['Guard:']), c(0, 0)]);
+  assert.deepEqual(steps.map(s => [s.msg.name, s.msg.text]), [
+    ['Harold', 'Coloured actor.'], ['Harold\'s Cousin', 'An actor in the name.'],
+    ['Oracle', 'A colour of her own.'], ['Harold', 'An actor\'s name.'],
+    ['Guard', 'Halt.'], ['Guard', 'Who goes there?'],
+    ['', 'Note:\nA heading stays text.'], ['', 'Guard:']]);
+});
+
+test('in a game whose common events name speakers as "Name:", a name seen once is one too', () => {
+  const { run, timeline } = setup();
+  const habit = [];
+  for (let i = 0; i < 20; i++) habit.push(...say(['\\N[1]:', 'Line.']));
+  habit.push(...say(['Baker:', 'Bread.']), ...say(['Baker:', 'More bread.']), ...say(['a pair:', 'Seen twice.']), ...say(['a pair:', 'Again.']));
+  run(`S.commonEvents = [{ id: 1, name: 'talk', list: ${JSON.stringify(habit)} }]`);
+  const steps = timeline([
+    ...say(['Old Sailor:', 'Ahoy.']), ...say(['Baker:', 'Fresh.']), ...say(['???:', 'Who?']),
+    ...say(['You have one thing:', 'Text.']), c(0, 0)]);
+  assert.deepEqual(steps.map(s => s.msg.name), ['Old Sailor', 'Baker', '???', '']);
+});
+
+test('a message with lines a tool wrapped is marked: the window wraps it instead of shrinking it', () => {
+  const { timeline } = setup();
+  const steps = timeline([
+    ...say(['A long line cut by a tool ', 'and its end.']), ...say(['Two lines', 'of the author.']),
+    ...say(['\\C[8]\\N[1]:\\C[0] ', 'One line under a name.']), c(0, 0)]);
+  assert.deepEqual(steps.map(s => [s.msg.flow, s.msg.name, s.msg.text]), [
+    [true, '', 'A long line cut by a tool and its end.'], [false, '', 'Two lines\nof the author.'],
+    [false, 'Harold', 'One line under a name.']]);
+});
+
+test('sceneFitChunks cuts a text that does not fit into chunks that do, at word boundaries', () => {
+  const { run } = setup();
+  const fn = run('sceneFitChunks'), chunks = (t, f) => plain(fn(t, f));
+  const fits12 = t => t.length <= 12;
+  const out = chunks('alpha beta gamma delta epsilon', fits12);
+  assert.deepEqual(out, ['alpha beta', 'gamma delta', 'epsilon']);
+  assert.ok(out.every(c => c.length <= 12));
+  assert.deepEqual(chunks('short', fits12), ['short']);
+  assert.deepEqual(chunks('', fits12), ['']);
+  // a word wider than the window stays whole, and the loop ends
+  assert.deepEqual(chunks('tiny enormousword tiny', fits12), ['tiny', 'enormousword', 'tiny']);
+  // lines break where the window is full and no blank space starts or ends a chunk
+  assert.deepEqual(chunks('one\ntwo\nthree\nfour', t => t.split('\n').length <= 2), ['one\ntwo', 'three\nfour']);
+  // CJK has no spaces: every character is a boundary
+  assert.deepEqual(chunks('日本語のメッセージ', t => t.length <= 4), ['日本語の', 'メッセー', 'ジ']);
 });

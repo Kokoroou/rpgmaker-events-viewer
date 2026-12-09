@@ -65,18 +65,41 @@ function graphZoom(fit, phone) {
   return phone ? Math.max(z, READ_MIN_ZOOM) : z;
 }
 
+// UsableCarriageReturn (S.newlineCode, set at commit from js/plugins.js) lets a text write a
+// line break as "\n". "\n[1]" (actor name) and "\n<Name>" (name box) keep their meaning.
+function newlineCodes(str) {
+  if (typeof S === 'undefined' || !S.newlineCode) return str;
+  return str.replace(/(\\\\)|\\n(?!\[|[crl]?<)|\\N(?![A-Za-z\[<])/g, (m, escaped) => escaped || '\n');
+}
+
+// A speech bubble plugin's tag ("<qp:event,width,x,y>"): where the window goes, not text.
+const SCENE_BUBBLE_TAG = /<qp:[^<>\n]*>/gi;
+
 // Some message plugins read HTML-like tags in the text (<br>, <b>, <i>, <font …>,
 // <WordWrap>). <br> becomes a line break, other tags are dropped and the common
 // entities decoded. "<3", "a < b" and a "\n<Name>" speaker tag are left alone. A line that opens
 // with a popup command (`_pum[0,0,1,1,Normal]` of the popup-message plugins) loses it: the
 // command is not text, only what follows is.
 function textTags(str) {
-  return String(str || '')
+  return newlineCodes(String(str || ''))
+    .replace(SCENE_BUBBLE_TAG, '')
     .replace(/^_[a-z]+\[[^\]\n]*\][ \t　]*/gim, '')
     .replace(/(?<!\\[A-Za-z]*)<br\s*\/?>/gi, '\n')
     .replace(/(?<!\\[A-Za-z]*)<\/?[A-Za-z][\w:-]*(?:\s[^<>]*)?\/?>/g, '')
     .replace(/&nbsp;/gi, ' ').replace(/&lt;/gi, '<').replace(/&gt;/gi, '>')
     .replace(/&quot;/gi, '"').replace(/&#39;/g, "'").replace(/&amp;/gi, '&');
+}
+
+// A name for the name box without the brackets a translation wraps it in: "[Uncle strange]"
+// is shown as "Uncle strange". Only a pair around the whole name goes; brackets inside the name ("Guard [night]") stay. Control codes are expanded before this.
+function sanitizeName(str) {
+  let n = String(str == null ? '' : str).trim();
+  for (let k = 0; k < 3; k++) {
+    const m = n.match(/^[\[{<]\s*([^\[\]{}<>]*?)\s*[\]}>]$/);
+    if (!m) break;
+    n = m[1];
+  }
+  return n.replace(/\s{2,}/g, ' ');
 }
 
 // Anonymous usage count by fixed name (js/analytics.js; no-op until it has loaded, off the
