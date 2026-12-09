@@ -67,6 +67,14 @@
     },
     {
       "@type": "Question",
+      "name": "Does every RPG Maker game open?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Games made with RPG Maker 2000, 2003, XP, VX, VX Ace, MV or MZ open when their data is kept the way the engine saves it. A few cannot be read. Games made with another engine, such as WOLF RPG Editor or Unity. RPG Maker Unite is built on Unity, so its games are not supported either. For WOLF RPG Editor and Unity games, the message says so. Games packed into a single .exe: there is no data folder to open. Games whose data files were encrypted by a plugin or another tool. The engine's own formats are supported, including the image and sound encryption of MV and MZ, whose key comes from the game's System.json. RPG Maker 95 and the console editions. Plugins do not stop a game from opening. Plugin commands the tool does not know are skipped."
+      }
+    },
+    {
+      "@type": "Question",
       "name": "Can I open a game from an archive or a link?",
       "acceptedAnswer": {
         "@type": "Answer",
@@ -123,6 +131,14 @@
     },
     {
       "@type": "Question",
+      "name": "Does it unlock a game's gallery or recollection room? What if the game has none?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "It unlocks nothing in the game. It finds scenes in the game's event data, so a game without a gallery or recollection room works the same way. Nothing is uploaded. Your browser reads the game folder on your device. The game and its saves stay as they are. No switch, save or gallery entry is changed, so the game itself shows what it showed before. A scene is found by what it contains: pictures shown together with dialogue. Where it sits does not matter: on a map, in a common event, or in a gallery room that replays it. The player draws pictures, faces, text and sound. It does not draw the map, the characters walking on it or battles, so an event told that way is not listed under Scenes. Its dialogue can still be read in the flow graph. Some plugins draw scenes their own way, and those effects are not played. What you may do with what you see depends on the game's terms: see the legal question below."
+      }
+    },
+    {
+      "@type": "Question",
       "name": "Can a scene follow my own save file?",
       "acceptedAnswer": {
         "@type": "Answer",
@@ -159,6 +175,14 @@
       "acceptedAnswer": {
         "@type": "Answer",
         "text": "No. It needs no installation and no account. It works best in Chrome or Edge. Firefox works too, through its folder picker. All libraries are served from this site, so once the page has loaded it works without an internet connection. The source code is on GitHub (MIT license)."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Is there a size limit?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "There is no upload, so there is no upload limit. What counts is the memory of your device. From a game folder, files are read when they are needed: maps in the background, pictures and sounds when a scene shows them. A large game opens the same way as a small one. An archive (Game.rgss3a, .rgss2a, .rgssad) is read into memory once to list its contents. A very large one can fail on a phone or on a device with little free memory. If opening stops with a memory error, close other tabs and try again, or open the game on a computer. An event page with hundreds of commands takes a few seconds to lay out. A notice shows while it does."
       }
     },
     {
@@ -299,6 +323,17 @@
       </ul>
     </details>
     <details>
+      <summary><h3>Does every RPG Maker game open?</h3></summary>
+      <p class="lead">Games made with RPG Maker 2000, 2003, XP, VX, VX Ace, MV or MZ open when their data is kept the way the engine saves it. A few cannot be read.</p>
+      <ul>
+        <li>Games made with another engine, such as WOLF RPG Editor or Unity. RPG Maker Unite is built on Unity, so its games are not supported either. For WOLF RPG Editor and Unity games, the message says so.</li>
+        <li>Games packed into a single <code>.exe</code>: there is no data folder to open.</li>
+        <li>Games whose data files were encrypted by a plugin or another tool. The engine's own formats are supported, including the image and sound encryption of MV and MZ, whose key comes from the game's <code>System.json</code>.</li>
+        <li>RPG Maker 95 and the console editions.</li>
+        <li>Plugins do not stop a game from opening. Plugin commands the tool does not know are skipped.</li>
+      </ul>
+    </details>
+    <details>
       <summary><h3>Can I open a game from an archive or a link?</h3></summary>
       <p class="lead">Yes, with <strong>View another way</strong> on the start screen. It offers three options.</p>
       <ul>
@@ -390,6 +425,18 @@
       </ul>
     </details>
     <details>
+      <summary><h3>Does it unlock a game's gallery or recollection room? What if the game has none?</h3></summary>
+      <p class="lead">It unlocks nothing in the game. It finds scenes in the game's event data, so a game without a gallery or recollection room works the same way.</p>
+      <ul>
+        <li>Nothing is uploaded. Your browser reads the game folder on your device.</li>
+        <li>The game and its saves stay as they are. No switch, save or gallery entry is changed, so the game itself shows what it showed before.</li>
+        <li>A scene is found by what it contains: pictures shown together with dialogue. Where it sits does not matter: on a map, in a common event, or in a gallery room that replays it.</li>
+        <li>The player draws pictures, faces, text and sound. It does not draw the map, the characters walking on it or battles, so an event told that way is not listed under Scenes. Its dialogue can still be read in the flow graph.</li>
+        <li>Some plugins draw scenes their own way, and those effects are not played.</li>
+        <li>What you may do with what you see depends on the game's terms: see the legal question below.</li>
+      </ul>
+    </details>
+    <details>
       <summary><h3>Can a scene follow my own save file?</h3></summary>
       <p class="lead">Yes, with <strong>Load save</strong> in the toolbar.</p>
       <ol>
@@ -441,6 +488,16 @@
         <li>It works best in Chrome or Edge. Firefox works too, through its folder picker.</li>
         <li>All libraries are served from this site, so once the page has loaded it works without an internet connection.</li>
         <li>The <a href="https://github.com/Kokoroou/rpgmaker-events-viewer">source code</a> is on GitHub (MIT license).</li>
+      </ul>
+    </details>
+    <details>
+      <summary><h3>Is there a size limit?</h3></summary>
+      <p class="lead">There is no upload, so there is no upload limit. What counts is the memory of your device.</p>
+      <ul>
+        <li>From a game folder, files are read when they are needed: maps in the background, pictures and sounds when a scene shows them. A large game opens the same way as a small one.</li>
+        <li>An archive (<code>Game.rgss3a</code>, <code>.rgss2a</code>, <code>.rgssad</code>) is read into memory once to list its contents. A very large one can fail on a phone or on a device with little free memory.</li>
+        <li>If opening stops with a memory error, close other tabs and try again, or open the game on a computer.</li>
+        <li>An event page with hundreds of commands takes a few seconds to lay out. A notice shows while it does.</li>
       </ul>
     </details>
     <details>
