@@ -6,7 +6,7 @@ import { load, plain, c } from './helpers.mjs';
 import { ber, str, struct, array, int, commands, lmt, ldb, lmu } from './lcf-writer.mjs';
 
 const run = load(['constants.js', 'parser.js', 'xyz.js', 'lcf.js'], { TextDecoder, TextEncoder, Blob, Response, CompressionStream, DecompressionStream });
-const js = run('({ lcfReader, lcfEncoding, lcfSamples, lcfMapTree, lcfDatabase, lcfMap, lcfList, lcfMediaRoot, pngTransparent0, xyzToPng, parseMapJson })');
+const js = run('({ lcfReader, lcfEncoding, lcfSamples, lcfMapTree, lcfDatabase, lcfMap, lcfList, lcfCondition, lcfMediaRoot, pngTransparent0, xyzToPng, parseMapJson })');
 const shiftJis = { 'こんにちは': [0x82, 0xb1, 0x82, 0xf1, 0x82, 0xc9, 0x82, 0xbf, 0x82, 0xcd], '町': [0x92, 0xac], 'はい': [0x82, 0xcd, 0x82, 0xa2] };
 
 test('BER integers and negatives as 32-bit values', () => {
@@ -85,6 +85,9 @@ test('lcfDatabase and lcfMap: names, actors, common events, events in MV shape',
   const db = ldb([
     [0x0b, array([[1, [[1, str('Alex')], [0x33, [3, 0, 0, 0, 7, 0, 0, 0, 0, 0]]]]])],
     [0x16, struct([[0x16, [1, 0, 2, 0]]])],
+    [0x0c, array([[2, [[1, str('Fire')]]]])],
+    [0x0d, array([[1, [[1, str('Rope')]]]])],
+    [0x12, array([[4, [[1, str('Poison')]]]])],
     [0x17, array([[1, [[1, str('Met guard')]]], [3, [[1, str('Door')]]]])],
     [0x18, array([[2, [[1, str('Coins')]]]])],
     [0x19, array([[1, [[1, str('Intro')], [0x0b, int(3)], [0x16, commands([[10110, 0, str('Hi')], [10, 0]])]]]])],
@@ -95,6 +98,10 @@ test('lcfDatabase and lcfMap: names, actors, common events, events in MV shape',
   assert.deepEqual(d.system.variables, ['', '', 'Coins']);
   assert.deepEqual(d.system.partyMembers, [1, 2]);
   assert.equal(d.system.engine, 'rm2k');
+  assert.deepEqual([d.db.items, d.db.weapons, d.db.armors], [['', 'Rope'], ['', 'Rope'], ['', 'Rope']]);
+  assert.deepEqual([d.db.skills[2], d.db.states[4], d.db.classes], ['Fire', 'Poison', ['']]);
+  assert.deepEqual(plain(js.lcfCondition([4, 7, 0])), [8, 7]);      // has the item
+  assert.deepEqual(plain(js.lcfCondition([4, 7, 1])), [8, 7, 1]);   // does not have it
   assert.deepEqual(d.system.advanced, { screenWidth: 640, screenHeight: 480 });
   assert.deepEqual(d.commonEvents, [{ id: 1, name: 'Intro', trigger: 3, switchId: 0, list: [c(101, 0, ['', 0, 0, 2]), c(401, 0, ['Hi']), c(0, 0, [])] }]);
 

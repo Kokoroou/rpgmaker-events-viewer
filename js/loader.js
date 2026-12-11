@@ -13,7 +13,10 @@ const SPINNER = '<span class="status-spinner" aria-hidden="true"></span> ';
 // MV/MZ .json, or XP/VX/VX Ace Ruby Marshal data (js/rgss.js).
 // RPG Maker 2000/2003 (js/lcf.js): RPG_RT.lmt / RPG_RT.ldb and Map####.lmu at the game root.
 const MAP_FILE  = /^Map(\d{3})\.(json|rvdata2|rvdata|rxdata)$|^Map(\d{4})\.(lmu)$/i;
-const DATA_FILE = /^(MapInfos|Actors|System|CommonEvents|Map\d{3})\.(json|rvdata2|rvdata|rxdata)$|^(RPG_RT\.(ldb|lmt)|Map\d{4}\.lmu)$/i;
+// Database files whose names label the Conditional Branches (S.db, describeCondition()).
+const DB_FILES = [['items', 'Items'], ['weapons', 'Weapons'], ['armors', 'Armors'],
+  ['skills', 'Skills'], ['states', 'States'], ['classes', 'Classes']];
+const DATA_FILE = /^(MapInfos|Actors|System|CommonEvents|Items|Weapons|Armors|Skills|States|Classes|Map\d{3})\.(json|rvdata2|rvdata|rxdata)$|^(RPG_RT\.(ldb|lmt)|Map\d{4}\.lmu)$/i;
 // Folders a game ships that never hold data/: skipped when looking for it.
 const SKIP_DIRS = /^(img|audio|graphics|movies|fonts|effects|icon|js|css|save|locales?|node_modules|\.git|charset|chipset|faceset|picture|panorama|music|sound|battle2?|battlecharset|battleweapon|monster|backdrop|movie|system2?|title|gameover|frame)$/i;
 const DATA_DEPTH = 4;   // root/, a/, a/game/, a/game/www/, a/game/www/data/ (a release folder inside a release folder)
@@ -199,7 +202,7 @@ async function loadFiles(files, id, guard, name) {
     Loader.progress(read, names.length);
     return json;
   }));
-  let infos, actors, system, cevs, lcfEnc = null;
+  let infos, actors, system, cevs, lcfEnc = null, lcfDb = null;
   if (lcf) {
     if (!got[1]) return failLoad('RPG_RT.ldb is missing or unreadable: it holds the database of an RPG Maker 2000/2003 game.', 'read');
     loadEngine = rm2kEdition(got[1], [...fileMap.keys(), ...seen]);   // 2000 or 2003 (js/xyz.js): chunk ids only
@@ -207,7 +210,7 @@ async function loadFiles(files, id, guard, name) {
     try { infos = got[0] ? lcfMapTree(got[0], lcfEnc) : null; } catch { infos = null; }
     let db;
     try { db = lcfDatabase(got[1], lcfEnc); } catch (e) { return failLoad('Could not read RPG_RT.ldb: ' + e.message, 'format', e); }
-    ({ actors, system, commonEvents: cevs } = db);
+    ({ actors, system, commonEvents: cevs, db: lcfDb } = db);
   } else {
     [infos, actors, system, cevs] = got;
     if (!engine && system) loadEngine = 'advanced' in system ? 'RPG Maker MZ' : 'RPG Maker MV';
@@ -234,6 +237,20 @@ async function loadFiles(files, id, guard, name) {
   S.variables    = (system && system.variables) || [];
   S.switches     = (system && system.switches)  || [];
   S.commonEvents = cevs ? parseCommonEvents(cevs) : [];
+  // Database names for the Conditional Branch labels ("If has [Item: Potion (#1)]"):
+  // RPG_RT.ldb holds them; MV / MZ / RGSS read their files after the commit, then redraw.
+  S.db = lcf ? lcfDb : null;
+  if (!lcf) {
+    const db = {};
+    Promise.all(DB_FILES.map(async ([k, f]) => {
+      const file = findFile(fileMap, dataPrefix, `${f}.${ext}`);
+      try { db[k] = file ? dbNames(await readGameData(file, `${f}.${ext}`)) : []; } catch { db[k] = []; }
+    })).then(() => {
+      if (id !== current) return;
+      S.db = db;
+      if (typeof redrawPage === 'function') redrawPage();
+    });
+  }
   S.maps = new Map();
   S.dataExt = ext;
   S.lcfEncoding = lcfEnc;   // RPG Maker 2000/2003: the code page of the game's text

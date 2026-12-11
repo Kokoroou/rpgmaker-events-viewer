@@ -235,7 +235,8 @@ function rgssEntries(v) {
   return [];
 }
 
-// kind: 'MapInfos' | 'Map' | 'CommonEvents' | 'Actors' | 'System'.
+// kind: 'MapInfos' | 'Map' | 'CommonEvents' | 'Actors' | 'System', or a database file
+// (Items, Weapons, Armors, Skills, States, Classes: names by id).
 function rgssData(kind, v, engine) {
   if (kind === 'MapInfos') {
     const out = [null];
@@ -267,6 +268,12 @@ function rgssData(kind, v, engine) {
         : [a.weapon_id, a.armor1_id, a.armor2_id, a.armor3_id, a.armor4_id].map(n => n | 0);
       out[id] = { id, name: rgssName(a.name), classId: a.class_id | 0, equips };
     }
+    for (let i = 0; i < out.length; i++) if (out[i] === undefined) out[i] = null;
+    return out;
+  }
+  if (/^(Items|Weapons|Armors|Skills|States|Classes)$/.test(kind)) {   // names only (describeCondition)
+    const out = [null];
+    for (const [id, it] of rgssEntries(v)) out[id] = { id, name: rgssName(it.name) };
     for (let i = 0; i < out.length; i++) if (out[i] === undefined) out[i] = null;
     return out;
   }

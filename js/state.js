@@ -16,6 +16,7 @@ const S = {
   party:            [],         // actor ids in the starting party (System.json)
   variables:        [],         // index → variable name
   switches:         [],         // index → switch name
+  db:               null,       // MV / MZ database names by id: { items, weapons, armors, skills, states, classes } (loader.js)
   currentNodes:     [],
   currentPage:      null,       // current page object {list} (read-only)
   collapsedFolders: new Set(),  // mapIds the user has manually collapsed

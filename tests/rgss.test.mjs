@@ -119,6 +119,9 @@ test('rgssData: MapInfos, CommonEvents, Actors, System', () => {
     obj('RPG::Actor', { id: 1, name: 'Eric', class_id: 2, equips: [1, 1, 2, 3, 0] })])), 'vxace');
   assert.deepEqual(plain(aceActors)[1].equips, [1, 1, 2, 3, 0]);
 
+  const items = js.rgssData('Items', js.marshalLoad(marshal([null, null, obj('RPG::Item', { id: 2, name: 'Elixir' })])), 'vxace');
+  assert.deepEqual(plain(items), [null, null, { id: 2, name: 'Elixir' }]);
+
   const sys = js.rgssData('System', js.marshalLoad(marshal(obj('RPG::System', {
     game_title: 'Demo', switches: [null, 'Met guard', ''], variables: [null, 'Gold count'], party_members: [1, 2] }))), 'xp');
   assert.deepEqual(plain(sys), { gameTitle: 'Demo', switches: ['', 'Met guard', ''], variables: ['', 'Gold count'],
