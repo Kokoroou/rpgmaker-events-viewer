@@ -328,3 +328,12 @@ test('clampLines: wraps by words, caps the lines and marks what was left out', (
   assert.deepEqual(cjk, ['あいうえ', 'おかきく', 'けこ']);
   assert.deepEqual(plain(clamp('', 10, 2)), []);
 });
+
+test('edgeSteps: a branch grows only when its label needs the room', () => {
+  const steps = load(['constants.js'])('edgeSteps');
+  assert.equal(steps(0), 1);      // no label: one step
+  assert.equal(steps(4), 1);      // "True" / "Else" fit
+  assert.equal(steps(14), 2);     // a medium choice: two steps
+  assert.equal(steps(20), 3);     // a long one: three
+  assert.equal(steps(200), 3);    // never more
+});
