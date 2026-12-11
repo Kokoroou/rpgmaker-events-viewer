@@ -46,8 +46,15 @@ const game = root => [
   file(`${root}data/Map002.json`, { events: [null, { id: 1, name: 'Keeper', x: 0, y: 0, pages: [{ list: [] }] }] }),
   file(`${root}data/Map003.json`, { events: [] }),          // no events: not listed
   file(`${root}data/Map004.json`, '{ broken json'),          // unreadable: skipped
+  file(`${root}data/Items.json`, [null, { id: 1, name: 'Potion' }]),
   file(`${root}img/faces/Actor1.png`, ''),
 ];
+
+// S.db is read after the commit (MV / MZ / RGSS): wait until it is in.
+async function dbIn(get) {
+  for (let i = 0; i < 50 && !get('S.db'); i++) await new Promise(r => setTimeout(r, 0));
+  return plain(get('S.db'));
+}
 
 test('loads a game folder: map tree, names, common events and maps with events', async () => {
   const { get, calls } = setup();
@@ -78,6 +85,9 @@ test('loads a game folder: map tree, names, common events and maps with events',
   assert.equal(S.mapFiles.size, 0);                // every map was read in the background
   assert.equal(calls.status.at(-1)[0], 'ok');
   assert.match(calls.status.at(-1)[1], /2 maps with 2 events and 1 common event\./);
+  const db = await dbIn(get);
+  assert.deepEqual(db.items, [null, 'Potion']);   // names by id for describeCondition()
+  assert.deepEqual(db.weapons, []);                               // no Weapons.json: no names
 });
 
 // RPG Maker XP data (Ruby Marshal, js/rgss.js) as Files of a picked folder.
@@ -89,6 +99,8 @@ const xpData = {
   'Actors.rxdata': [null, obj('RPG::Actor', { id: 1, name: 'Aluxes', class_id: 1, weapon_id: 1, armor1_id: 0, armor2_id: 0, armor3_id: 0, armor4_id: 0 })],
   'System.rxdata': obj('RPG::System', { switches: [null, 'Door open'], variables: [null, 'Steps'], party_members: [1] }),
   'CommonEvents.rxdata': [null, obj('RPG::CommonEvent', { id: 1, name: 'Bell', trigger: 0, switch_id: 1, list: [cmd(0, 0, [])] })],
+  'Items.rxdata': [null, obj('RPG::Item', { id: 1, name: 'Elixir' })],
+  'Skills.rxdata': [null, null, obj('RPG::Skill', { id: 2, name: 'Heal' })],
   'Map001.rxdata': obj('RPG::Map', { events: new Map([[2, obj('RPG::Event', { id: 2, name: 'King', x: 1, y: 1,
     pages: [obj('RPG::Event::Page', { list: [cmd(101, 0, ['Welcome']), cmd(0, 0, [])] })] })]]) }),
 };
@@ -106,6 +118,9 @@ test('loads an RPG Maker XP game: Data/*.rxdata through Marshal', async () => {
   const list = plain(S.maps.get(1).events[0].pages[0].list);
   assert.deepEqual(list.slice(0, 2), [c(101, 0, ['', 0, 0, 2]), c(401, 0, ['Welcome'])]);
   assert.equal(S.dataExt, 'rxdata');
+  const db = await dbIn(get);
+  assert.equal(db.items[1], 'Elixir');
+  assert.equal(db.skills[2], 'Heal');
 });
 
 test('loads a game whose Data/ is inside Game.rgss3a (only the archive in hand)', async () => {
@@ -118,13 +133,14 @@ test('loads a game whose Data/ is inside Game.rgss3a (only the archive in hand)'
   assert.deepEqual(plain(S.actors), ['', 'Aluxes']);
   assert.equal(S.maps.get(1).events[0].name, 'King');
   assert.equal(S.dataExt, 'rvdata2');
+  assert.equal((await dbIn(get)).items[1], 'Elixir');   // Items.rvdata2 from inside the archive
 });
 
 test('loads an RPG Maker 2000/2003 game: RPG_RT.lmt, RPG_RT.ldb and Map####.lmu', async () => {
   const { get, calls } = setup();
   const sjTown = [0x92, 0xac], sjHello = [0x82, 0xb1, 0x82, 0xf1, 0x82, 0xc9, 0x82, 0xbf, 0x82, 0xcd];
   const tree = L.lmt([[0, [[1, L.str('Project')], [4, L.int(0)]]], [1, [[1, sjTown], [2, L.int(0)], [4, L.int(1)], [7, L.int(1)]]], [2, [[1, L.str('Empty')], [2, L.int(1)], [4, L.int(1)]]]]);
-  const db = L.ldb([[0x0b, L.array([[1, [[1, L.str('Alex')]]]])], [0x17, L.array([[1, [[1, sjHello]]]])],
+  const db = L.ldb([[0x0b, L.array([[1, [[1, L.str('Alex')]]]])], [0x0d, L.array([[3, [[1, L.str('Rope')]]]])], [0x17, L.array([[1, [[1, sjHello]]]])],
     [0x19, L.array([[1, [[1, L.str('Bell')], [0x16, L.commands([[10, 0]])]]]])]]);
   const map1 = L.lmu([[0x51, L.array([[1, [[1, L.str('Guard')], [5, L.array([[1, [[0x34, L.commands([[10110, 0, sjHello], [10, 0]])]]]])]]]])]]);
   const map2 = L.lmu([[0x51, L.array([])]]);
@@ -138,6 +154,8 @@ test('loads an RPG Maker 2000/2003 game: RPG_RT.lmt, RPG_RT.ldb and Map####.lmu'
   assert.deepEqual(plain(S.mapInfos), { 1: { name: '町', parentId: 0, order: 2, expanded: true }, 2: { name: 'Empty', parentId: 1, order: 3, expanded: false } });
   assert.deepEqual(plain(S.actors), ['', 'Alex']);
   assert.deepEqual(plain(S.switches), ['', 'こんにちは']);
+  assert.equal(S.db.items[3], 'Rope');      // RPG_RT.ldb: ready at the commit
+  assert.equal(S.db.weapons[3], 'Rope');    // RM2k keeps weapons in its one item list
   assert.deepEqual(plain(S.commonEvents.map(e => e.name)), ['Bell']);
   assert.deepEqual(plain([...S.maps.keys()]), [1], 'the map without events leaves the tree');
   assert.deepEqual(plain(S.maps.get(1).events[0].pages[0].list[1]), c(401, 0, ['こんにちは']));

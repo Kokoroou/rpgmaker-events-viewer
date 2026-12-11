@@ -57,7 +57,7 @@ function describeCondition(params) {
       return `If ${who} faces ${COND_DIRS[p[2]] || p[2]}`;
     }
     case 7: return `If [Gold] ${COND_OPS_GOLD[p[2]] || '?'} ${p[1]}`;
-    case 8: return `If has ${entry('Item', 'items', p[1])}`;
+    case 8: return `If ${p[2] === 1 ? 'does not have' : 'has'} ${entry('Item', 'items', p[1])}`;   // p[2]: RM2k only (lcf.js)
     case 9:
     case 10: {
       const it = type === 9 ? entry('Weapon', 'weapons', p[1]) : entry('Armor', 'armors', p[1]);

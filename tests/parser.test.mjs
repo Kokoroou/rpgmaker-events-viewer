@@ -245,6 +245,7 @@ test('describeCondition names database entries with their ids', () => {
     states: [, , , , 'Poison'], classes: [, , 'Knight'] };
   assert.equal(describeCondition([8, 1]), 'If has [Item: Potion (#1)]');
   assert.equal(describeCondition([8, 9]), 'If has [Item #9]');
+  assert.equal(describeCondition([8, 1, 1]), 'If does not have [Item: Potion (#1)]');   // RM2k (lcf.js)
   assert.equal(describeCondition([9, 1, true]), 'If has [Weapon: Sword (#1)] (equipped counts)');
   assert.equal(describeCondition([10, 2, false]), 'If has [Armor: Shield (#2)]');
   assert.equal(describeCondition([4, 1, 2, 2]), 'If [Actor: Harold] is [Class: Knight (#2)]');
