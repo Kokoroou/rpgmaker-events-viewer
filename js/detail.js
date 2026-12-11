@@ -49,6 +49,7 @@ function showDetail(nodeData) {
     S.detailOpen = true;
     EL.detailPanel.classList.remove('hidden');
     EL.detailToggle.classList.add('active');
+    EL.detailToggle.setAttribute('aria-expanded', 'true');
   }
   const body = EL.detailBody;
   body.innerHTML = '';

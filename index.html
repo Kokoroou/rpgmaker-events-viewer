@@ -239,6 +239,9 @@
         <button class="btn-primary btn-sm" id="scene-play" type="button" hidden title="Play the scenes with their pictures, dialogue and sound">
           <svg width="14" height="14" aria-hidden="true"><use href="#i-play"/></svg>Play
         </button>
+        <button class="btn-icon active" id="detail-toggle" type="button" title="Toggle inspector" aria-label="Toggle inspector" aria-controls="detail-panel" aria-expanded="true">
+          <svg width="18" height="18" aria-hidden="true"><use href="#i-panel"/></svg>
+        </button>
       </div>
 
       <!-- Graph + detail -->
@@ -306,9 +309,6 @@
   <aside id="detail-panel" aria-label="Node inspector" hidden>
     <div id="detail-header">
       <span id="detail-header-title">Node inspector</span>
-      <button class="btn-icon active" id="detail-toggle" title="Toggle inspector" aria-label="Toggle inspector">
-        <svg width="18" height="18" aria-hidden="true"><use href="#i-panel"/></svg>
-      </button>
     </div>
     <div id="detail-body">
       <div class="detail-empty">Click a node to inspect it</div>

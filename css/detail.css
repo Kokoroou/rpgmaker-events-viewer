@@ -6,16 +6,13 @@
   transition: width .2s var(--ease);
 }
 #detail-panel[hidden] { display: none; }  /* until a game is open (showGraphView) */
-#detail-panel.hidden { width: 52px; }
-#detail-panel.hidden #detail-body,
-#detail-panel.hidden #detail-header-title { display: none; }
-#detail-panel.hidden #detail-header { justify-content: center; padding: 8px; }
-#detail-panel.hidden #detail-toggle svg { transform: scaleX(-1); }
+#detail-panel.hidden { display: none; }   /* closed with #detail-toggle (graph toolbar) */
+#detail-toggle:not(.active) svg { transform: scaleX(-1); }
 
 /* same height as the graph toolbar so the two bars line up */
 #detail-header {
   min-height: 52px;
-  padding: 8px 8px 8px 16px;
+  padding: 8px 16px;
   border-bottom: 1px solid var(--bd);
   flex-shrink: 0;
   display: flex; align-items: center; justify-content: space-between; gap: 8px;
@@ -69,7 +66,6 @@
     border-radius: var(--r-lg) var(--r-lg) 0 0;
     box-shadow: var(--shadow-lg);
   }
-  #detail-panel.hidden { display: none; }   /* opens when a node is tapped (showDetail) */
   #graph-controls { top: 12px; bottom: auto; right: 12px; }
 }
 
