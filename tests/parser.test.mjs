@@ -312,3 +312,19 @@ test('a choice rule (MPP_ChoiceEX if( / en() ) is split from its text and writte
   assert.deepEqual(ch.choices, ['Talk', 'Go']);
   assert.deepEqual(ch.hints, [[], ['enabled if Gold Count ≥ 70']]);
 });
+
+test('clampLines: wraps by words, caps the lines and marks what was left out', () => {
+  const clamp = load(['constants.js'])('clampLines');
+  assert.deepEqual(plain(clamp('short text', 30, 3)), ['short text']);
+  assert.deepEqual(plain(clamp('one two three four', 9, 5)), ['one two', 'three', 'four']);
+  const long = 'Use the moon powder to break through the realm (success rate: 50%) and see what happens next';
+  const lines = plain(clamp(long, 20, 2));
+  assert.equal(lines.length, 2);
+  assert.ok(lines[1].endsWith('…'));
+  assert.ok(lines.every(l => [...l].length <= 20));
+  assert.deepEqual(plain(clamp('a\nb', 10, 5)), ['a', 'b']);        // author breaks stay
+  assert.deepEqual(plain(clamp('abcdefghij', 4, 5)), ['abcd', 'efgh', 'ij']); // a word too long breaks hard
+  const cjk = plain(clamp('あいうえおかきくけこ', 8, 5));          // CJK counts 2 and wraps anywhere
+  assert.deepEqual(cjk, ['あいうえ', 'おかきく', 'けこ']);
+  assert.deepEqual(plain(clamp('', 10, 2)), []);
+});
