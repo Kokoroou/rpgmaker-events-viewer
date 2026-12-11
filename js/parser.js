@@ -1,7 +1,7 @@
 /* ── RPG Maker MV/MZ event parser ────────────────────── */
 
-// A Conditional Branch (111) in words, with its comparison: "If [Variable: Level (#3)] ≥ 10",
-// "If has [Item: Potion (#1)]". Names come from the game's data (System.json, Actors.json,
+// A Conditional Branch (111) in words, with its comparison: "If [Variable #3: Level] ≥ 10",
+// "If has [Item #1: Potion]". Names come from the game's data (System.json, Actors.json,
 // Items/Weapons/Armors/Skills/States/Classes.json via S.db); an unknown one keeps its id.
 const COND_OPS_VAR   = ['=', '≥', '≤', '>', '<', '≠'];
 const COND_OPS_GOLD  = ['≥', '≤', '<'];
@@ -19,8 +19,8 @@ function describeCondition(params) {
   const db = key => (hasS && S.db && S.db[key]) || [];
   // [Kind: Name] for switches and actors, [Kind #id] without a name.
   const named = (kind, names, id) => names[id] ? `[${kind}: ${names[id]}]` : `[${kind} #${id}]`;
-  // [Kind: Name (#id)] for variables and database entries.
-  const withId = (kind, names, id) => names[id] ? `[${kind}: ${names[id]} (#${id})]` : `[${kind} #${id}]`;
+  // [Kind #id: Name] for variables and database entries.
+  const withId = (kind, names, id) => names[id] ? `[${kind} #${id}: ${names[id]}]` : `[${kind} #${id}]`;
   const entry = (kind, key, id) => withId(kind, db(key), id);
   const onOff = v => (v === 1 ? 'is OFF' : 'is ON');
   switch (type) {
