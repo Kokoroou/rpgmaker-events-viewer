@@ -27,7 +27,7 @@
 #detail-body { flex: 1; overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 12px; }
 .detail-empty { font-size: 13px; color: var(--t3); text-align: center; padding: 24px 0; }
 
-.detail-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.detail-play { width: 100%; justify-content: center; flex-shrink: 0; }
 .detail-type-badge {
   align-self: flex-start;
   display: inline-flex; align-items: center; gap: 6px;
