@@ -412,7 +412,8 @@ test('opens a game from a link: data over the key, pictures read later from the 
   assert.equal(calls.failed.length, 0);
   assert.deepEqual(plain([...load2('S.maps').keys()]), [1]);
   assert.deepEqual(calls.selected, [1]);
-  assert.equal(load2('EL.switchTool.hidden'), false, 'a game link offers the switch to Assets');
+  assert.equal(load2('EL.switchTool.hidden'), false, 'the switch to Assets is in the header');
+  assert.equal(load2('switchCarries()'), true, 'a game link moves to Assets with the game');
   assert.equal(load2('S.remoteLink.origin'), 'https://my-game.alice.workers.dev');
 
   // The scene player's picture comes through the same link, when it is first asked for.

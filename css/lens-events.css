@@ -45,23 +45,6 @@
 
   /* ── Sidebar (Navigator) ── */
   #sidebar { padding-top: 8px; }
-  #sb-search { padding: 4px 8px 10px; }
-  #sb-search svg { left: 18px; }
-  #sb-search-input {
-    height: 36px; padding: 0 34px 0 34px;
-    font-size: 14px;
-    background: var(--s1); border: 1px solid var(--bd2); border-radius: var(--r);
-  }
-  #sb-search-input:focus { border-color: var(--a); box-shadow: none; outline: 2px solid var(--a); outline-offset: 1px; }
-  /* the "/" key focuses the box: show it (hidden once there is text or focus) */
-  #sb-search::after {
-    content: '/'; position: absolute; right: 16px; top: 50%; margin-top: -3px; transform: translateY(-50%);
-    font: 12px/1 var(--mono); color: var(--t2);
-    border: 1px solid var(--bd2); border-bottom-width: 2px; border-radius: 4px; padding: 2px 6px;
-    background: var(--bg); pointer-events: none;
-  }
-  #sb-search:has(input:focus)::after, #sb-search:has(input:not(:placeholder-shown))::after { display: none; }
-  #sb-search-input::-webkit-search-cancel-button { margin-right: 2px; }
 
   .sb-section {
     padding: 14px 8px 6px;
@@ -272,10 +255,8 @@
 
   /* ── Phones ── */
   @media (max-width: 600px) {
-    #sb-search-input { height: 44px; font-size: 16px; }
     .sb-item, .sb-folder { min-height: 44px; }
     .sb-scenes-more { min-height: 44px; }
-    #sb-search::after { display: none; }
 
     #graph-toolbar { gap: 8px; row-gap: 4px; }
     #event-breadcrumb { order: 3; flex: 1 0 100%; }

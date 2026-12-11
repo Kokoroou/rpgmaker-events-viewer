@@ -64,10 +64,21 @@ function loadFolder(files, way = 'dir_pick') {
 
 // The switch to MakerLens Assets (app.js, js/handoff.js): offered for a game link, or a folder
 // behind a handle when the two tools are served side by side.
+const ASSETS_HOME = 'https://makerlens.kokoroou.com/assets/';
+function switchCarries() {
+  return !!(S.remoteLink || (S.folderHandle && typeof Handoff !== 'undefined' && Handoff.ready('assets', location.pathname)));
+}
+// Always in the header: with nothing that can move (no game open, or one opened without a
+// handle) the button just goes to the start page of MakerLens Assets.
 function syncSwitch() {
-  const can = !!(S.remoteLink || (S.folderHandle && typeof Handoff !== 'undefined' && Handoff.ready('assets', location.pathname)));
-  EL.switchTool.hidden = !can;
-  if (EL.switchGo && EL.switchGo.removeAttribute) EL.switchGo.removeAttribute('aria-busy');
+  EL.switchTool.hidden = false;
+  const go = EL.switchGo;
+  if (!go || !go.setAttribute) return;
+  go.removeAttribute('aria-busy');
+  const label = switchCarries() ? 'Open this game in MakerLens Assets' : 'Go to MakerLens Assets';
+  go.title = label;
+  go.setAttribute('aria-label', label);
+  go.href = (typeof Handoff !== 'undefined' && Handoff.peerURL('assets', location.pathname)) || ASSETS_HOME;
 }
 
 /* ── Sidebar (a column; on phones a drawer over the page) ── */
@@ -75,6 +86,8 @@ const PHONE = typeof matchMedia === 'function' ? matchMedia('(max-width: 600px)'
 function isPhone() { return !!(PHONE && PHONE.matches); }
 function setSidebar(open) {
   const m = open ? 'remove' : 'add';
+  // a phone's search box over the header goes with the drawer that holds its results
+  if (!open && typeof document !== 'undefined' && document.body) document.body.classList.remove('search-open');
   EL.sidebar.classList[m]('hidden');
   EL.sbResizer.classList[m]('hidden');
   if (EL.sbScrim) EL.sbScrim.hidden = !(open && isPhone());
@@ -329,6 +342,7 @@ async function loadFiles(files, id, guard, name) {
   S.remoteLink = files.remoteLink || null;   // only a game link keeps one
   S.folderHandle = files.folderHandle || null;   // a folder behind a directory handle keeps it
   syncSwitch();
+  if (typeof document !== 'undefined' && document.body) document.body.classList.add('has-files');   // the search box shows
   S.selectedMapId = null;
   S.selectedEvId = null;
   S.currentPage = null;
@@ -445,6 +459,7 @@ function finishLoad() {
   const totalEvents = [...S.maps.values()].reduce((s, m) => s + m.events.length, 0);
   const n = (k, word) => `${k} ${word}${k === 1 ? '' : 's'}`;
   EL.scanStatus.textContent = `${n(S.maps.size, 'map')} · ${n(totalEvents, 'event')}`;
+  EL.scanStatus.title = EL.scanStatus.textContent;   // read in full where the header cuts it
   setStatus('ok', `Loaded ${n(S.maps.size, 'map')} with ${n(totalEvents, 'event')} and ${n(S.commonEvents.length, 'common event')}.`);
   renderSidebar();
 }
