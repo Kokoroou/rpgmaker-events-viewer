@@ -238,7 +238,7 @@ function lcfCondition(p, s) {
     case 1: return [1, p[1], p[2], p[3], p[4]];             // variable: same order as MV
     case 2: return [3, p[1], p[2]];                         // timer
     case 3: return [7, p[1], p[2]];                         // gold: 0 >= / 1 <=
-    case 4: return [8, p[1]];                               // item
+    case 4: return p[2] ? [8, p[1], 1] : [8, p[1]];         // item: 0 has / 1 does not (MV has no such flag)
     case 5:                                                 // hero: 0 in party, 1 name, 4 skill, 6 state
       if (p[2] === 0) return [4, p[1], 0];
       if (p[2] === 1) return [4, p[1], 1, s];
@@ -251,7 +251,8 @@ function lcfCondition(p, s) {
   }
 }
 
-// RPG_RT.ldb → { actors, system, commonEvents } in MV's shapes.
+// RPG_RT.ldb → { actors, system, commonEvents, db } in MV's shapes; db = names by id for
+// describeCondition(). RM2k keeps weapons and armor in its one item list, so those share it.
 function lcfDatabase(bytes, enc) {
   const r = lcfReader(bytes), text = lcfText(enc);
   lcfHeader(r, 'LcfDataBase');
@@ -280,11 +281,13 @@ function lcfDatabase(bytes, enc) {
     id: ce.id, name: text(ce.chunks.get(1)), trigger: lcfInt(ce.chunks.get(0x0b)), switchId: lcfInt(ce.chunks.get(0x0d)),
     list: lcfList(ce.chunks.get(0x16), enc),
   }));
+  const items = names(0x0d);
   return {
     actors,
     system: { engine: 'rm2k', switches: names(0x17), variables: names(0x18), partyMembers: party,
       advanced: { screenWidth: LCF_SCREEN.width, screenHeight: LCF_SCREEN.height } },
     commonEvents,
+    db: { items, weapons: items, armors: items, skills: names(0x0c), states: names(0x12), classes: names(0x1e) },
   };
 }
 

@@ -17,7 +17,7 @@ const CONDITION_TYPES = {
   0: 'Switch', 1: 'Variable', 2: 'Self Switch', 3: 'Timer',
   4: 'Actor',  5: 'Enemy',    6: 'Character',   7: 'Gold',
   8: 'Item',   9: 'Weapon',  10: 'Armor',       11: 'Button',
-  12: 'Script',
+  12: 'Script', 13: 'Vehicle',
   99: 'Other',   // RPG Maker 2000/2003 kinds MV has no match for (lcf.js)
 };
 
