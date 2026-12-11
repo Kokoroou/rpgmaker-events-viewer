@@ -92,7 +92,10 @@ function openSearch() {
   EL.searchBox.select();
 }
 function closeSearch() {
+  if (!document.body.classList.contains('search-open')) return;
   document.body.classList.remove('search-open');
+  // the box leaves the screen: keyboard and screen reader users go on from the search button
+  if (isPhone() && EL.mobileSearchBtn.offsetParent) EL.mobileSearchBtn.focus();
 }
 
 function initSearch() {

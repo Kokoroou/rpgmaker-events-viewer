@@ -353,7 +353,10 @@ function init() {
   // folder as its directory handle through IndexedDB (js/handoff.js), so it is not picked again.
   // Not counted here: MakerLens Assets counts the game it opens as handoff_auto (a link carries
   // SWITCH_FLAG through sessionStorage for that, see openFromAddress() in loader.js).
-  EL.switchGo.addEventListener('click', async () => {
+  // A link: with nothing that can move, or a click for a new tab, the browser just follows it.
+  EL.switchGo.addEventListener('click', async e => {
+    if (!switchCarries() || e.button || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+    e.preventDefault();
     if (S.remoteLink) {
       const to = Remote.switchURL(S.remoteLink, 'assets');
       EL.switchGo.setAttribute('aria-busy', 'true');
@@ -361,8 +364,7 @@ function init() {
       location.href = to;
       return;
     }
-    const to = Handoff.peerURL('assets', location.pathname) || ASSETS_HOME;
-    if (!switchCarries()) { location.href = to; return; }
+    const to = EL.switchGo.href;
     EL.switchGo.setAttribute('aria-busy', 'true');
     try {
       await Handoff.send(S.folderHandle);

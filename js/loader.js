@@ -78,6 +78,7 @@ function syncSwitch() {
   const label = switchCarries() ? 'Open this game in MakerLens Assets' : 'Go to MakerLens Assets';
   go.title = label;
   go.setAttribute('aria-label', label);
+  go.href = (typeof Handoff !== 'undefined' && Handoff.peerURL('assets', location.pathname)) || ASSETS_HOME;
 }
 
 /* ── Sidebar (a column; on phones a drawer over the page) ── */
