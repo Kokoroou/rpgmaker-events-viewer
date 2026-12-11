@@ -139,18 +139,10 @@ async function expandArchive(files, guard) {
 // What to say when the picked folder holds no game: name the folder and say which one to pick.
 // A folder inside the game (img/, audio/, Graphics/, img/pictures…) gets "the folder above it".
 const INNER_DIRS = /^(pictures|faces|characters|enemies|sv_actors|sv_enemies|tilesets|titles[12]|parallaxes|battlebacks[12]|animations|bgm|bgs|me|se)$/i;
-// Engines we recognise but do not read: said plainly instead of "no game data".
-function otherEngine(paths) {
-  for (const raw of paths || []) {
-    const p = String(raw).replace(/\\/g, '/').toLowerCase();
-    if (/(^|\/)[^/]*\.wolf$/.test(p)) return 'Wolf RPG Editor';
-    if (/(^|\/)unityplayer\.dll$/.test(p) || /(^|\/)[^/]+_data\/(globalgamemanagers|level\d+|sharedassets\d+)/.test(p)) return 'Unity';
-  }
-  return '';
-}
+// Engines we recognise but do not read (foreignEngine, constants.js): said plainly instead of "no game data".
 function notGameMessage(name, paths) {
-  const other = otherEngine(paths);
-  if (other) return `This looks like a ${other} game. MakerLens Events supports RPG Maker (2000/2003/XP/VX/VX Ace/MV/MZ) only.`;
+  const other = foreignEngine(paths);
+  if (other) return `This looks like ${/^RPG/.test(other) ? 'an' : 'a'} ${other} game. MakerLens Events supports RPG Maker (2000/2003/XP/VX/VX Ace/MV/MZ) only.`;
   const top = name || ((paths && paths[0]) || '').split('/')[0];
   const where = 'the game\'s main folder: the one that holds data/ (or Data/, or RPG_RT.ldb), usually next to Game.exe';
   if (top && (SKIP_DIRS.test(top) || INNER_DIRS.test(top)))
@@ -188,10 +180,11 @@ async function loadFiles(files, id, guard, name) {
     if (m && (!dataPrefix || path.startsWith(dataPrefix))) { mapFiles.set(parseInt(m[1] || m[3], 10), file); ext = (m[2] || m[4]).toLowerCase(); }
   }
 
-  if (!dataPrefix && mapFiles.size === 0) {
-    return failLoad(notGameMessage(name, [...fileMap.keys(), ...seen]), 'nomedia');
-  }
-  if (mapFiles.size === 0 && otherEngine([...fileMap.keys(), ...seen])) {
+  // Another engine's game (WOLF RPG Editor, Unity, RPG Maker Unite, Ren'Py) is counted as that
+  // engine: the step of …-fail-nomedia (engineCode).
+  const foreign = mapFiles.size === 0 ? foreignEngine([...fileMap.keys(), ...seen]) : '';
+  if (foreign) loadEngine = foreign;
+  if ((!dataPrefix && mapFiles.size === 0) || foreign) {
     return failLoad(notGameMessage(name, [...fileMap.keys(), ...seen]), 'nomedia');
   }
   if (mapFiles.size === 0) return failLoad('No map files (Map###.json, .rvdata2, .rvdata or .rxdata) found in the data folder.', 'format');

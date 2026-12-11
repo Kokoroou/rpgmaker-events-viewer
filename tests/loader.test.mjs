@@ -448,21 +448,26 @@ test('a link that does not work ends in the loader’s error, not a crash', asyn
   assert.match(calls.failed[0], /expired or was stopped/);
 });
 
-const WOLF = /This looks like a Wolf RPG Editor game\. MakerLens Events supports RPG Maker/;
+const WOLF = /This looks like a WOLF RPG Editor game\. MakerLens Events supports RPG Maker/;
 const UNITY = /This looks like a Unity game\. MakerLens Events supports RPG Maker/;
+const UNITE = /This looks like an RPG Maker Unite game\. MakerLens Events supports RPG Maker/;
+const RENPY = /This looks like a Ren'Py game\. MakerLens Events supports RPG Maker/;
 
-test('a Wolf RPG Editor or Unity file list says the engine is not supported', async () => {
-  for (const [paths, re] of [
-    [['Sample/Game.exe', 'Sample/Data.wolf'], WOLF],
-    [['Data/BasicData.wolf', 'Data/MapData.wolf'], WOLF],
-    [['Sample/UnityPlayer.dll', 'Sample/Sample.exe'], UNITY],
-    [['Sample/Sample_Data/globalgamemanagers', 'Sample/Sample_Data/level0'], UNITY],
-    [['Sample/Sample_Data/sharedassets1.assets'], UNITY],
+test('a WOLF RPG Editor, Unity, RPG Maker Unite or Ren\'Py file list says the engine is not supported, and counts it', async () => {
+  for (const [paths, re, step] of [
+    [['Sample/Game.exe', 'Sample/Data.wolf'], WOLF, 'wolf'],
+    [['Data/BasicData.wolf', 'Data/MapData.wolf'], WOLF, 'wolf'],
+    [['Sample/UnityPlayer.dll', 'Sample/Sample.exe'], UNITY, 'unity'],
+    [['Sample/Sample_Data/globalgamemanagers', 'Sample/Sample_Data/level0'], UNITY, 'unity'],
+    [['Sample/Sample_Data/sharedassets1.assets'], UNITY, 'unity'],
+    [['Sample/UnityPlayer.dll', 'Sample/Sample_Data/StreamingAssets/aa/rpgmaker_storage.bundle'], UNITE, 'unite'],
+    [['Sample/game/archive.rpa', 'Sample/renpy/common/a.rpyc'], RENPY, 'renpy'],
   ]) {
     const { get, calls } = setup();
-    await get('loadFolder')(paths.map(p => file(p, '')));
+    await get('loadFolder')(paths.map(p => file(p, '')), 'dir_pick');
     assert.match(calls.status.at(-1)[1], re);
     assert.match(calls.failed[0], re);
+    assert.deepEqual(plain(calls.counted), [`dir_pick-${step}-fail-nomedia`]);
   }
 });
 
@@ -471,6 +476,7 @@ test('a Wolf or Unity folder behind a directory handle is recognised too', async
     [{ 'Game.exe': '', 'Data.wolf': '' }, WOLF],
     [{ Data: { 'BasicData.wolf': '' } }, WOLF],
     [{ 'UnityPlayer.dll': '', Sample_Data: { globalgamemanagers: '' } }, UNITY],
+    [{ renpy: { 'main.py': '' }, game: { 'script.rpyc': '' } }, RENPY],
   ]) {
     const { get } = setup();
     const files = await get('findDataFiles')(dir(tree, []), get('FS_HANDLE'));
