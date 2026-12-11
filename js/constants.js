@@ -102,6 +102,16 @@ function clampLines(text, width, maxLines) {
   return out;
 }
 
+// Branch length (graph.js): the gap between two ranks is one EDGE_STEP; an edge whose label
+// needs more room spans 2 or 3 ranks (dagre's minLen), so only a long branch grows. A label lies
+// along its edge: it needs about 7px a clampLines() unit (12px text) plus room at both ends.
+// Nothing to set: the whole choice text is in the choice node.
+const EDGE_STEP = 65;
+function edgeSteps(units) {
+  const need = units ? Math.round(units * 7) + 30 : 0;
+  return Math.min(3, Math.max(1, Math.ceil(need / EDGE_STEP)));
+}
+
 // Zoom of a fitted event page (graph.js fitGraph). Desktop: fit, but never past life size. Phones:
 // never under READ_MIN_ZOOM either, so the 13px node text stays at least 12px on screen; a page
 // that does not fit then scrolls (pan / pinch) instead of shrinking.
