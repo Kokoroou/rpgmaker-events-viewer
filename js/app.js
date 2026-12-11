@@ -2,7 +2,7 @@
 const EL = {};
 document.addEventListener('DOMContentLoaded', () => {
   [
-    'setup','sidebar','sb-list','sb-search-input',
+    'setup','sidebar','sb-list','search-box','search-close','mobile-search-btn',
     'scan-status','switch-tool','switch-go','setup-status','handoff','handoff-name','handoff-note','handoff-go','event-breadcrumb','page-tabs',
     'event-picker','event-list-grid','detail-panel','detail-body',
     'open-btn','about-btn','about-modal','about-close','theme-toggle',
@@ -353,7 +353,10 @@ function init() {
   // folder as its directory handle through IndexedDB (js/handoff.js), so it is not picked again.
   // Not counted here: MakerLens Assets counts the game it opens as handoff_auto (a link carries
   // SWITCH_FLAG through sessionStorage for that, see openFromAddress() in loader.js).
-  EL.switchGo.addEventListener('click', async () => {
+  // A link: with nothing that can move, or a click for a new tab, the browser just follows it.
+  EL.switchGo.addEventListener('click', async e => {
+    if (!switchCarries() || e.button || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+    e.preventDefault();
     if (S.remoteLink) {
       const to = Remote.switchURL(S.remoteLink, 'assets');
       EL.switchGo.setAttribute('aria-busy', 'true');
@@ -361,8 +364,7 @@ function init() {
       location.href = to;
       return;
     }
-    const to = Handoff.peerURL('assets', location.pathname);
-    if (!S.folderHandle || !to) return;
+    const to = EL.switchGo.href;
     EL.switchGo.setAttribute('aria-busy', 'true');
     try {
       await Handoff.send(S.folderHandle);
@@ -373,6 +375,7 @@ function init() {
       alert('Could not hand this folder to MakerLens Assets. Open it there with Select Game Folder.');
     }
   });
+  syncSwitch();
   EL.aboutBtn.addEventListener('click', () => EL.aboutModal.classList.add('open'));
   EL.aboutClose.addEventListener('click', () => EL.aboutModal.classList.remove('open'));
   EL.aboutModal.addEventListener('click', e => { if (e.target === EL.aboutModal) EL.aboutModal.classList.remove('open'); });
@@ -394,13 +397,13 @@ function init() {
 
   document.addEventListener('keydown', e => {
     if (e.key === 'Escape') EL.aboutModal.classList.remove('open');
-    // "/" jumps to the sidebar search, unless typing somewhere or the player is open.
+    // "/" jumps to the search box, unless typing somewhere, no game is open or the player or
+    // a dialog is up.
     if (e.key === '/' && !e.ctrlKey && !e.metaKey && !e.altKey && !isTypingTarget(e.target)
-        && !EL.sidebar.classList.contains('hidden') && EL.graphView.classList.contains('visible')
-        && !(Player.el && !Player.el.root.hidden)) {
+        && document.body.classList.contains('has-files') && !EL.aboutModal.classList.contains('open')
+        && !(Player.el && !Player.el.root.hidden) && !Loader.active && !document.querySelector('dialog[open]')) {
       e.preventDefault();
-      EL.sbSearchInput.focus();
-      EL.sbSearchInput.select();
+      openSearch();
     }
   });
 

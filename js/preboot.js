@@ -6,6 +6,11 @@ var Preboot = (function () {
   'use strict';
   var P = { ready: false, handlers: null, pending: [] };
 
+  // The tool's name in the header goes to this page's start screen (no hash: a game link's
+  // token never comes back; "./" would list the folder of a local copy opened from disk).
+  var home = document.getElementById('logo-tool');
+  if (home) home.href = location.pathname;
+
   function deliver(kind, value) {
     if (P.ready) P.handlers[kind](value);
     else P.pending.push({ kind: kind, value: value });
