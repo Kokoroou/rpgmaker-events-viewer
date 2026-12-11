@@ -259,31 +259,77 @@ function drawGraph(nodes, edges, plan) {
   }
   // Branch labels sit at the middle of their edge, written along it (autorotate), at most 2
   // short lines (clampLines): the whole choice text is in the choice node and the inspector.
-  let widest = 0;   // longest branch label line, in clampLines() units: sets the edge length
   for (const e of edges) {
     const eid = `e_${e.source}_${e.target}_${Math.random().toString(36).slice(2,6)}`;
     const label = e.label ? clampLines(e.isJump ? e.label : formatText(e.label), EDGE_TEXT_UNITS, EDGE_TEXT_LINES).join('\n') : '';
-    if (label && !e.isJump) widest = Math.max(widest, ...label.split('\n').map(labelUnits));
-    elements.push({ data: { id: eid, source: e.source, target: e.target, label, isJump: e.isJump || false } });
+    // longest line of a branch label (a jump's dashed back-edge needs no room)
+    const units = label && !e.isJump ? Math.max(...label.split('\n').map(labelUnits)) : 0;
+    elements.push({ data: { id: eid, source: e.source, target: e.target, label, units, isJump: e.isJump || false } });
   }
 
   cy.batch(() => { cy.add(elements); });
   cy.style(cyStyle());
+  S.layoutPlan = plan;
+  layoutGraph(plan);
 
+  const seq = renderSeq;
+  setTimeout(() => { if (seq === renderSeq) { fitGraph(); findRun(false); } }, 50);
+}
+
+/* ── Branch length (Auto / Short / Medium / Long) ────── */
+// edgeLayout() in constants.js; the choice is kept in localStorage[EDGE_LENGTH_KEY].
+let edgeModeMem = null;   // the choice when localStorage cannot keep it (private mode)
+function edgeLengthMode() {
+  if (edgeModeMem) return edgeModeMem;
+  try {
+    const m = JSON.parse(localStorage.getItem(EDGE_LENGTH_KEY) || '{}').edge;
+    return m in EDGE_LENGTHS ? m : 'auto';
+  } catch (e) { return 'auto'; }
+}
+
+function layoutGraph(plan) {
+  const len = edgeLayout(edgeLengthMode());
   cy.layout({
     name: 'dagre',
     rankDir: 'TB',
     nodeSep: 40,
-    // a label lies along its edge: ranks sit a label's length apart (about 7px a unit at 12px) plus room at both ends
-    rankSep: widest ? Math.max(60, Math.round(widest * 7) + 50) : 60,
+    rankSep: len.rankSep,
+    minLen: edge => len.minLen(edge.data('units') || 0),
     edgeSep: 10,
     padding: 32,
     ranker: plan.ranker,
     animate: false,
   }).run();
+}
 
-  const seq = renderSeq;
-  setTimeout(() => { if (seq === renderSeq) { fitGraph(); findRun(false); } }, 50);
+// The menu beside the zoom buttons: a new choice lays the page on screen out again at once.
+function initEdgeLength() {
+  const btn = document.getElementById('cy-length'), menu = document.getElementById('edge-length');
+  if (!btn || !menu) return;
+  const radios = [...menu.querySelectorAll('input[name="edge-length"]')];
+  const sync = () => {
+    const m = edgeLengthMode();
+    radios.forEach(r => { r.checked = r.value === m; });
+    const name = `Branch length: ${m[0].toUpperCase()}${m.slice(1)}`;   // the button says the current choice
+    btn.title = name; btn.setAttribute('aria-label', name);
+  };
+  const open = on => {
+    menu.hidden = !on;
+    btn.setAttribute('aria-expanded', on ? 'true' : 'false');
+    if (on) { sync(); (radios.find(r => r.checked) || radios[0]).focus(); }
+  };
+  btn.addEventListener('click', () => open(menu.hidden));
+  menu.addEventListener('keydown', e => { if (e.key === 'Escape') { e.stopPropagation(); open(false); btn.focus(); } });
+  document.addEventListener('pointerdown', e => {
+    if (!menu.hidden && !menu.contains(e.target) && !btn.contains(e.target)) open(false);
+  });
+  radios.forEach(r => r.addEventListener('change', () => {
+    try { localStorage.setItem(EDGE_LENGTH_KEY, JSON.stringify({ edge: r.value })); edgeModeMem = null; }
+    catch (e) { edgeModeMem = r.value; }   // private mode: this page only
+    sync();
+    if (cy && cy.nodes().length && !graphHeld) { layoutGraph(S.layoutPlan || layoutPlan(cy.nodes().length)); fitGraph(); }
+  }));
+  sync();
 }
 
 /* ── Find in this page (Ctrl/Cmd+F) ──────────────────── */

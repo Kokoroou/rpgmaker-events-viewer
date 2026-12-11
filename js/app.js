@@ -426,6 +426,7 @@ function init() {
     },
   });
   initFind();
+  initEdgeLength();
   loadGraphLibs();
   openHandoff();
 }

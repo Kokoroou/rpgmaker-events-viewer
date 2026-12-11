@@ -289,6 +289,7 @@
     #save-btn, #scene-play, .detail-play { height: 44px; padding: 0 14px; }
     #save-btn { max-width: 160px; }
     #graph-controls { gap: 8px; padding: 6px; }
+    #edge-length label { min-height: 44px; }
     #detail-panel { border-top: 1px solid var(--bd2); border-radius: 12px 12px 0 0; }
     #detail-header { padding-right: 8px; }
 
