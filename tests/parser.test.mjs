@@ -148,7 +148,7 @@ test('Conditional Branch: True and Else edges, switch name in the label', () => 
   ];
   const { nodes, edges } = parse(list);
   assert.equal(nodes[0].type, 'condition');
-  assert.equal(nodes[0].label, 'If [Switch: Met King]');
+  assert.equal(nodes[0].label, 'If [Switch: Met King] is ON');
   assert.deepEqual(nodes[0].params, [0, 1, 0]);
   assert.equal(edge(edges, 'p_0', nodes[1].id).label, 'True');
   assert.equal(edge(edges, 'p_0', nodes[2].id).label, 'Else');
@@ -217,15 +217,53 @@ test('the parser never mutates the command list', () => {
 
 test('describeCondition names switches, variables and actors, falls back to ids', () => {
   reset();
-  assert.equal(describeCondition([0, 2, 0]), 'If [Switch: Door Open]');
-  assert.equal(describeCondition([0, 99, 0]), 'If [Switch #99]');
-  assert.equal(describeCondition([1, 1, 0, 0, 5, 0]), 'If [Variable: Gold Count]');
-  assert.equal(describeCondition([4, 1, 0]), 'If [Actor: Harold]');
-  assert.equal(describeCondition([2, 'A', 0]), 'If [Self Switch]');
-  assert.equal(describeCondition([12, 'true']), 'If [Script]');
+  assert.equal(describeCondition([0, 2, 0]), 'If [Switch: Door Open] is ON');
+  assert.equal(describeCondition([0, 99, 1]), 'If [Switch #99] is OFF');
+  assert.equal(describeCondition([4, 1, 0]), 'If [Actor: Harold] is in the party');
+  assert.equal(describeCondition([2, 'A', 0]), 'If [Self Switch A] is ON');
+  assert.equal(describeCondition([12, 'true']), 'If [Script] true');
   assert.equal(describeCondition([42]), 'If [Cond]');
   assert.equal(describeCondition([]), 'Condition');
   assert.equal(describeCondition(undefined), 'Condition');
+});
+
+test('describeCondition shows the comparison of a variable, gold and the timer', () => {
+  reset();
+  assert.equal(describeCondition([1, 1, 0, 5, 0]), 'If [Variable: Gold Count] = 5');
+  assert.equal(describeCondition([1, 1, 0, 10, 1]), 'If [Variable: Gold Count] ≥ 10');
+  assert.equal(describeCondition([1, 1, 0, 3, 4]), 'If [Variable: Gold Count] < 3');
+  assert.equal(describeCondition([1, 1, 0, 0, 5]), 'If [Variable: Gold Count] ≠ 0');
+  assert.equal(describeCondition([1, 1, 1, 7, 3]), 'If [Variable: Gold Count] > [Variable #7]');
+  assert.equal(describeCondition([7, 100, 0]), 'If [Gold] ≥ 100');
+  assert.equal(describeCondition([7, 50, 2]), 'If [Gold] < 50');
+  assert.equal(describeCondition([3, 90, 1]), 'If [Timer] ≤ 1:30');
+});
+
+test('describeCondition names database entries with their ids', () => {
+  reset();
+  S.db = { items: [, 'Potion'], weapons: [, 'Sword'], armors: [, , 'Shield'], skills: [, , , 'Fire'],
+    states: [, , , , 'Poison'], classes: [, , 'Knight'] };
+  assert.equal(describeCondition([8, 1]), 'If has [Item: Potion (#1)]');
+  assert.equal(describeCondition([8, 9]), 'If has [Item #9]');
+  assert.equal(describeCondition([9, 1, true]), 'If has [Weapon: Sword (#1)] (equipped counts)');
+  assert.equal(describeCondition([10, 2, false]), 'If has [Armor: Shield (#2)]');
+  assert.equal(describeCondition([4, 1, 2, 2]), 'If [Actor: Harold] is [Class: Knight (#2)]');
+  assert.equal(describeCondition([4, 1, 3, 3]), 'If [Actor: Harold] knows [Skill: Fire (#3)]');
+  assert.equal(describeCondition([4, 1, 4, 1]), 'If [Actor: Harold] has [Weapon: Sword (#1)] equipped');
+  assert.equal(describeCondition([4, 1, 6, 4]), 'If [Actor: Harold] is [State: Poison (#4)]');
+  assert.equal(describeCondition([4, 1, 1, 'Hal']), 'If [Actor: Harold] is named "Hal"');
+  assert.equal(describeCondition([5, 0, 1, 4]), 'If [Enemy #1] is [State: Poison (#4)]');
+  assert.equal(describeCondition([6, -1, 8]), 'If [Player] faces up');
+  assert.equal(describeCondition([11, 'ok']), 'If [Button: OK] is pressed');
+  assert.equal(describeCondition([13, 2]), 'If [Vehicle: Airship] is driven');
+  S.db = null;
+  assert.equal(describeCondition([8, 1]), 'If has [Item #1]');
+});
+
+test('dbNames reads names by id from a database file', () => {
+  const { dbNames } = get('({ dbNames })');
+  assert.deepEqual(plain(dbNames('\uFEFF[null,{"id":1,"name":"Potion"},{"id":2,"name":""}]')), [null, 'Potion']);
+  assert.deepEqual(plain(dbNames('not json')), []);
 });
 
 test('resolveTextCodes expands \\N[n] and \\V[n], keeps unknown codes', () => {

@@ -1,21 +1,91 @@
 /* ── RPG Maker MV/MZ event parser ────────────────────── */
 
+// A Conditional Branch (111) in words, with its comparison: "If [Variable: Level] ≥ 10",
+// "If has [Item: Potion (#1)]". Names come from the game's data (System.json, Actors.json,
+// Items/Weapons/Armors/Skills/States/Classes.json via S.db); an unknown one keeps its id.
+const COND_OPS_VAR   = ['=', '≥', '≤', '>', '<', '≠'];
+const COND_OPS_GOLD  = ['≥', '≤', '<'];
+const COND_DIRS      = { 2: 'down', 4: 'left', 6: 'right', 8: 'up' };
+const COND_VEHICLES  = ['Boat', 'Ship', 'Airship'];
+const COND_BUTTONS   = { ok: 'OK', cancel: 'Cancel', shift: 'Shift', down: 'Down', left: 'Left', right: 'Right',
+  up: 'Up', pageup: 'Page Up', pagedown: 'Page Down' };
+const COND_PRESS     = ['is pressed', 'is triggered', 'is repeated'];
+
 function describeCondition(params) {
   if (!params || !params.length) return 'Condition';
-  const type = params[0];
-  const typeName = CONDITION_TYPES[type] ?? 'Cond';
-  let detail = '';
-  if (type === 0 && typeof S !== 'undefined') {
-    const sw = S.switches[params[1]];
-    detail = sw ? `: ${sw}` : ` #${params[1]}`;
-  } else if (type === 1 && typeof S !== 'undefined') {
-    const v = S.variables[params[1]];
-    detail = v ? `: ${v}` : ` #${params[1]}`;
-  } else if (type === 4 && typeof S !== 'undefined') {
-    const a = S.actors[params[1]];
-    detail = a ? `: ${a}` : ` #${params[1]}`;
+  const p = params, type = p[0];
+  const hasS = typeof S !== 'undefined';
+  const list = key => (hasS && S[key]) || [];
+  const db = key => (hasS && S.db && S.db[key]) || [];
+  // [Kind: Name] for switches / variables / actors, [Kind #id] without a name.
+  const named = (kind, names, id) => names[id] ? `[${kind}: ${names[id]}]` : `[${kind} #${id}]`;
+  // [Kind: Name (#id)] for database entries.
+  const entry = (kind, key, id) => {
+    const n = db(key)[id];
+    return n ? `[${kind}: ${n} (#${id})]` : `[${kind} #${id}]`;
+  };
+  const onOff = v => (v === 1 ? 'is OFF' : 'is ON');
+  switch (type) {
+    case 0: return `If ${named('Switch', list('switches'), p[1])} ${onOff(p[2])}`;
+    case 1: {
+      const op = COND_OPS_VAR[p[4]] || '?';
+      const rhs = p[2] === 1 ? named('Variable', list('variables'), p[3]) : String(p[3]);
+      return `If ${named('Variable', list('variables'), p[1])} ${op} ${rhs}`;
+    }
+    case 2: return `If [Self Switch ${p[1]}] ${onOff(p[2])}`;
+    case 3: {
+      const sec = Number(p[1]) || 0;
+      return `If [Timer] ${p[2] === 1 ? '≤' : '≥'} ${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
+    }
+    case 4: {
+      const actor = named('Actor', list('actors'), p[1]);
+      switch (p[2]) {
+        case 0: return `If ${actor} is in the party`;
+        case 1: return `If ${actor} is named "${p[3] ?? ''}"`;
+        case 2: return `If ${actor} is ${entry('Class', 'classes', p[3])}`;
+        case 3: return `If ${actor} knows ${entry('Skill', 'skills', p[3])}`;
+        case 4: return `If ${actor} has ${entry('Weapon', 'weapons', p[3])} equipped`;
+        case 5: return `If ${actor} has ${entry('Armor', 'armors', p[3])} equipped`;
+        case 6: return `If ${actor} is ${entry('State', 'states', p[3])}`;
+        default: return `If ${actor}`;
+      }
+    }
+    case 5: {
+      const enemy = `[Enemy #${(Number(p[1]) || 0) + 1}]`;
+      return p[2] === 1 ? `If ${enemy} is ${entry('State', 'states', p[3])}` : `If ${enemy} has appeared`;
+    }
+    case 6: {
+      const who = p[1] < 0 ? '[Player]' : p[1] === 0 ? '[This Event]' : `[Event #${p[1]}]`;
+      return `If ${who} faces ${COND_DIRS[p[2]] || p[2]}`;
+    }
+    case 7: return `If [Gold] ${COND_OPS_GOLD[p[2]] || '?'} ${p[1]}`;
+    case 8: return `If has ${entry('Item', 'items', p[1])}`;
+    case 9:
+    case 10: {
+      const it = type === 9 ? entry('Weapon', 'weapons', p[1]) : entry('Armor', 'armors', p[1]);
+      return `If has ${it}${p[2] ? ' (equipped counts)' : ''}`;
+    }
+    case 11: {
+      const b = COND_BUTTONS[p[1]] || p[1];
+      return `If [Button: ${b}] ${COND_PRESS[p[2]] || COND_PRESS[0]}`;
+    }
+    case 12: {
+      const code = String(p[1] ?? '').trim();
+      return code ? `If [Script] ${code}` : 'If [Script]';
+    }
+    case 13: return `If [Vehicle: ${COND_VEHICLES[p[1]] || '#' + p[1]}] is driven`;
+    default: return `If [${CONDITION_TYPES[type] ?? 'Cond'}]`;
   }
-  return `If [${typeName}${detail}]`;
+}
+
+// Names by id from a database file (Items.json …: [null, {id, name}, …]), for describeCondition().
+function dbNames(text) {
+  let arr;
+  try { arr = typeof text === 'string' ? JSON.parse(text.replace(/^\uFEFF/, '')) : text; } catch { return []; }
+  if (!Array.isArray(arr)) return [];
+  const out = [];
+  arr.forEach((it, i) => { if (it && it.name) out[typeof it.id === 'number' ? it.id : i] = String(it.name); });
+  return out;
 }
 
 function resolveTextCodes(str) {

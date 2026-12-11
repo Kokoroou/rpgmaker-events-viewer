@@ -267,6 +267,19 @@ async function loadFiles(files, id, guard, name) {
     S.listAudio = null;     // sound plugins that name files by an id (list-audio.js)
     S.troops = null;        // battle events: they tell which switches only mean "in battle"
     if (!engine && !lcf) Media.text('data/Troops.json').then(t => { if (t && id === current) S.troops = troopLists(t); });
+    // Database names for the Conditional Branch labels ("If has [Item: Potion (#1)]").
+    S.db = null;
+    if (!engine && !lcf) {
+      const db = {};
+      const kinds = [['items', 'Items'], ['weapons', 'Weapons'], ['armors', 'Armors'],
+        ['skills', 'Skills'], ['states', 'States'], ['classes', 'Classes']];
+      Promise.all(kinds.map(([k, f]) => Media.text(`data/${f}.json`).then(t => { db[k] = t ? dbNames(t) : []; }, () => { db[k] = []; })))
+        .then(() => {
+          if (id !== current) return;
+          S.db = db;
+          if (typeof redrawPage === 'function') redrawPage();
+        });
+    }
     Media.text('js/plugins.js').then(t => {
       if (id !== current || !t) return;
       // LL_StandingPictureMV: pictures named by control codes in the messages.
