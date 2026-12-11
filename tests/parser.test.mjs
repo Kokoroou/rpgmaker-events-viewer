@@ -229,11 +229,11 @@ test('describeCondition names switches, variables and actors, falls back to ids'
 
 test('describeCondition shows the comparison of a variable, gold and the timer', () => {
   reset();
-  assert.equal(describeCondition([1, 1, 0, 5, 0]), 'If [Variable: Gold Count (#1)] = 5');
-  assert.equal(describeCondition([1, 1, 0, 10, 1]), 'If [Variable: Gold Count (#1)] ≥ 10');
-  assert.equal(describeCondition([1, 1, 0, 3, 4]), 'If [Variable: Gold Count (#1)] < 3');
-  assert.equal(describeCondition([1, 1, 0, 0, 5]), 'If [Variable: Gold Count (#1)] ≠ 0');
-  assert.equal(describeCondition([1, 1, 1, 7, 3]), 'If [Variable: Gold Count (#1)] > [Variable #7]');
+  assert.equal(describeCondition([1, 1, 0, 5, 0]), 'If [Variable #1: Gold Count] = 5');
+  assert.equal(describeCondition([1, 1, 0, 10, 1]), 'If [Variable #1: Gold Count] ≥ 10');
+  assert.equal(describeCondition([1, 1, 0, 3, 4]), 'If [Variable #1: Gold Count] < 3');
+  assert.equal(describeCondition([1, 1, 0, 0, 5]), 'If [Variable #1: Gold Count] ≠ 0');
+  assert.equal(describeCondition([1, 1, 1, 7, 3]), 'If [Variable #1: Gold Count] > [Variable #7]');
   assert.equal(describeCondition([7, 100, 0]), 'If [Gold] ≥ 100');
   assert.equal(describeCondition([7, 50, 2]), 'If [Gold] < 50');
   assert.equal(describeCondition([3, 90, 1]), 'If [Timer] ≤ 1:30');
@@ -243,17 +243,17 @@ test('describeCondition names database entries with their ids', () => {
   reset();
   S.db = { items: [, 'Potion'], weapons: [, 'Sword'], armors: [, , 'Shield'], skills: [, , , 'Fire'],
     states: [, , , , 'Poison'], classes: [, , 'Knight'] };
-  assert.equal(describeCondition([8, 1]), 'If has [Item: Potion (#1)]');
+  assert.equal(describeCondition([8, 1]), 'If has [Item #1: Potion]');
   assert.equal(describeCondition([8, 9]), 'If has [Item #9]');
-  assert.equal(describeCondition([8, 1, 1]), 'If does not have [Item: Potion (#1)]');   // RM2k (lcf.js)
-  assert.equal(describeCondition([9, 1, true]), 'If has [Weapon: Sword (#1)] (equipped counts)');
-  assert.equal(describeCondition([10, 2, false]), 'If has [Armor: Shield (#2)]');
-  assert.equal(describeCondition([4, 1, 2, 2]), 'If [Actor: Harold] is [Class: Knight (#2)]');
-  assert.equal(describeCondition([4, 1, 3, 3]), 'If [Actor: Harold] knows [Skill: Fire (#3)]');
-  assert.equal(describeCondition([4, 1, 4, 1]), 'If [Actor: Harold] has [Weapon: Sword (#1)] equipped');
-  assert.equal(describeCondition([4, 1, 6, 4]), 'If [Actor: Harold] is [State: Poison (#4)]');
+  assert.equal(describeCondition([8, 1, 1]), 'If does not have [Item #1: Potion]');   // RM2k (lcf.js)
+  assert.equal(describeCondition([9, 1, true]), 'If has [Weapon #1: Sword] (equipped counts)');
+  assert.equal(describeCondition([10, 2, false]), 'If has [Armor #2: Shield]');
+  assert.equal(describeCondition([4, 1, 2, 2]), 'If [Actor: Harold] is [Class #2: Knight]');
+  assert.equal(describeCondition([4, 1, 3, 3]), 'If [Actor: Harold] knows [Skill #3: Fire]');
+  assert.equal(describeCondition([4, 1, 4, 1]), 'If [Actor: Harold] has [Weapon #1: Sword] equipped');
+  assert.equal(describeCondition([4, 1, 6, 4]), 'If [Actor: Harold] is [State #4: Poison]');
   assert.equal(describeCondition([4, 1, 1, 'Hal']), 'If [Actor: Harold] is named "Hal"');
-  assert.equal(describeCondition([5, 0, 1, 4]), 'If [Enemy #1] is [State: Poison (#4)]');
+  assert.equal(describeCondition([5, 0, 1, 4]), 'If [Enemy #1] is [State #4: Poison]');
   assert.equal(describeCondition([6, -1, 8]), 'If [Player] faces up');
   assert.equal(describeCondition([11, 'ok']), 'If [Button: OK] is pressed');
   assert.equal(describeCondition([13, 2]), 'If [Vehicle: Airship] is driven');
