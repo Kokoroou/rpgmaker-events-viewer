@@ -64,10 +64,20 @@ function loadFolder(files, way = 'dir_pick') {
 
 // The switch to MakerLens Assets (app.js, js/handoff.js): offered for a game link, or a folder
 // behind a handle when the two tools are served side by side.
+const ASSETS_HOME = 'https://makerlens.kokoroou.com/assets/';
+function switchCarries() {
+  return !!(S.remoteLink || (S.folderHandle && typeof Handoff !== 'undefined' && Handoff.ready('assets', location.pathname)));
+}
+// Always in the header: with nothing that can move (no game open, or one opened without a
+// handle) the button just goes to the start page of MakerLens Assets.
 function syncSwitch() {
-  const can = !!(S.remoteLink || (S.folderHandle && typeof Handoff !== 'undefined' && Handoff.ready('assets', location.pathname)));
-  EL.switchTool.hidden = !can;
-  if (EL.switchGo && EL.switchGo.removeAttribute) EL.switchGo.removeAttribute('aria-busy');
+  EL.switchTool.hidden = false;
+  const go = EL.switchGo;
+  if (!go || !go.setAttribute) return;
+  go.removeAttribute('aria-busy');
+  const label = switchCarries() ? 'Open this game in MakerLens Assets' : 'Go to MakerLens Assets';
+  go.title = label;
+  go.setAttribute('aria-label', label);
 }
 
 /* ── Sidebar (a column; on phones a drawer over the page) ── */

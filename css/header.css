@@ -36,7 +36,11 @@
 .logo-mark svg { color: var(--a); }
 .logo-abbr { display: none; }
 /* product suffix: "Maker**Lens** Events" */
-.logo-sub { font-style: normal; font-weight: 600; color: var(--t2); margin-left: 6px; }
+/* "MakerLens" goes to the family's home, the suffix to this tool's start page (a game open
+   here is closed: everything is in memory). */
+#brand { display: flex; align-items: center; flex-shrink: 0; }
+.logo-sub { font-style: normal; font-weight: 600; color: var(--t2); margin-left: 6px; text-decoration: none; }
+a.logo-sub:hover { color: var(--t); }
 
 #header-right { display: flex; align-items: center; gap: 8px; margin-left: auto; }
 #scan-status {

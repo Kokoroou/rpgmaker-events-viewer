@@ -361,8 +361,8 @@ function init() {
       location.href = to;
       return;
     }
-    const to = Handoff.peerURL('assets', location.pathname);
-    if (!S.folderHandle || !to) return;
+    const to = Handoff.peerURL('assets', location.pathname) || ASSETS_HOME;
+    if (!switchCarries()) { location.href = to; return; }
     EL.switchGo.setAttribute('aria-busy', 'true');
     try {
       await Handoff.send(S.folderHandle);
@@ -373,6 +373,7 @@ function init() {
       alert('Could not hand this folder to MakerLens Assets. Open it there with Select Game Folder.');
     }
   });
+  syncSwitch();
   EL.aboutBtn.addEventListener('click', () => EL.aboutModal.classList.add('open'));
   EL.aboutClose.addEventListener('click', () => EL.aboutModal.classList.remove('open'));
   EL.aboutModal.addEventListener('click', e => { if (e.target === EL.aboutModal) EL.aboutModal.classList.remove('open'); });

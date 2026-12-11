@@ -130,15 +130,18 @@
 
 <!-- ╔════ HEADER ════╗ -->
 <header id="header">
-  <a id="logo" href="https://makerlens.kokoroou.com/" title="MakerLens home" aria-label="MakerLens Events, go to the MakerLens home page">
-    <span class="logo-mark"><svg width="18" height="18" aria-hidden="true"><use href="#i-logo"/></svg><svg class="lens-only" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="6.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M15 15l6 6" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/><rect class="lp" x="7" y="7" width="2" height="2"/><rect class="lp" x="9" y="9" width="2" height="2"/><rect class="lp" x="11" y="7" width="2" height="2"/></svg></span>
-    <span class="logo-full">Maker<span>Lens</span><em class="logo-sub">Events</em></span>
-    <span class="logo-abbr">M<span>L</span><em class="logo-sub">Events</em></span>
-  </a>
+  <div id="brand">
+    <a id="logo" href="https://makerlens.kokoroou.com/" title="MakerLens home" aria-label="MakerLens home page">
+      <span class="logo-mark"><svg width="18" height="18" aria-hidden="true"><use href="#i-logo"/></svg><svg class="lens-only" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="6.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M15 15l6 6" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/><rect class="lp" x="7" y="7" width="2" height="2"/><rect class="lp" x="9" y="9" width="2" height="2"/><rect class="lp" x="11" y="7" width="2" height="2"/></svg></span>
+      <span class="logo-full">Maker<span>Lens</span></span>
+      <span class="logo-abbr">M<span>L</span></span>
+    </a>
+    <a class="logo-sub" id="logo-tool" href="./" title="MakerLens Events start page" aria-label="MakerLens Events start page">Events</a>
+  </div>
 
   <div id="header-right">
     <span id="scan-status" aria-live="polite"></span>
-    <div class="tool-switch" id="switch-tool" role="group" aria-label="Open this game in" hidden>
+    <div class="tool-switch" id="switch-tool" role="group" aria-label="MakerLens tools">
       <button class="ts-seg" id="switch-go" type="button" title="Open this game in MakerLens Assets" aria-label="Open this game in MakerLens Assets">
         <svg width="16" height="16" aria-hidden="true"><use href="#i-grid"/></svg><span>Assets</span>
       </button>

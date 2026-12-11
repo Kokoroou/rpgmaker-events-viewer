@@ -91,7 +91,7 @@ One ghost button on the start screen opens `#alt-dialog` (Archive, Game link, Da
 
 ### Switch to MakerLens Assets (`#switch-tool`)
 
-A segmented control in the header (`css/switch.css`, same file as Assets; lit segment = this tool, the other is the button; phones show only the way out as one icon). Shown by `syncSwitch()` (loader.js) for a game link (`S.remoteLink`: the same link, `Remote.switchURL`) or a folder behind a directory handle (`S.folderHandle`, set from `files.folderHandle` in `openFolder()` when `fs === FS_HANDLE`: picker, and drops through `getAsFileSystemHandle()` in `openDropped()`/preboot). The handle goes through IndexedDB with `js/handoff.js` (`Handoff`, no DOM, tested in node, same file as MakerLens Assets): `send()` stores it and flags the tab in `sessionStorage['ml-handoff']`, the other page's `receive()` (called at the end of `init()` → `openHandoff()`) takes it out and DELETES it (stale after 2 min); normal visits never open IndexedDB. If `queryPermission` is not `granted` the start screen shows `#handoff` (one button, because `requestPermission` needs a click). Only offered when `Handoff.ready()`: IndexedDB works and the pair is served side by side (`…/assets/` + `…/events/`, so not on a local copy of one tool). Not available without a handle (`<input webkitdirectory>`, Firefox/Safari). The click itself is not counted: Assets counts the game it opens as `handoff_auto` (a game link sets `sessionStorage['ml-switch']`, `SWITCH_FLAG` in constants.js, removed by the receiving `openFromAddress()`).
+A segmented control in the header (`css/switch.css`, same file as Assets; lit segment = this tool, the other is the button; phones show only the way out as one icon). Always in the header; `syncSwitch()` (loader.js) only sets its label: with nothing that can move (no game, or one without a handle) the button goes to Assets' start page. It carries the game for a game link (`S.remoteLink`: the same link, `Remote.switchURL`) or a folder behind a directory handle (`S.folderHandle`, set from `files.folderHandle` in `openFolder()` when `fs === FS_HANDLE`: picker, and drops through `getAsFileSystemHandle()` in `openDropped()`/preboot). The handle goes through IndexedDB with `js/handoff.js` (`Handoff`, no DOM, tested in node, same file as MakerLens Assets): `send()` stores it and flags the tab in `sessionStorage['ml-handoff']`, the other page's `receive()` (called at the end of `init()` → `openHandoff()`) takes it out and DELETES it (stale after 2 min); normal visits never open IndexedDB. If `queryPermission` is not `granted` the start screen shows `#handoff` (one button, because `requestPermission` needs a click). Only offered when `Handoff.ready()`: IndexedDB works and the pair is served side by side (`…/assets/` + `…/events/`, so not on a local copy of one tool). Not available without a handle (`<input webkitdirectory>`, Firefox/Safari). The click itself is not counted: Assets counts the game it opens as `handoff_auto` (a game link sets `sessionStorage['ml-switch']`, `SWITCH_FLAG` in constants.js, removed by the receiving `openFromAddress()`).
 
 ### The parser (`js/parser.js`)
 
@@ -167,6 +167,10 @@ The tool never edits or exports game files. In-place dialogue editing and the ma
 ## FAQ header and footer
 
 `faq.html` uses the family's header and footer (the same as the MakerLens home, Privacy and Legal pages): `.top` / `.foot`, styled by `css/family-chrome.css`, a verbatim copy of Assets' file (edit it there; it mirrors `Kokoroou/makerlens` `site/css/landing.css`). No Assets | Events switch there; the theme button is `#theme-toggle` (`js/faq.js`).
+
+## Header brand
+
+`#brand` holds two links: "MakerLens" (`#logo`) goes to the MakerLens home page, the "Events" chip (`#logo-tool`, `href` set to `location.pathname` by preboot.js) to this tool's start screen, closing an open game (everything is in memory). Same markup in MakerLens Assets.
 
 ## Conventions
 
