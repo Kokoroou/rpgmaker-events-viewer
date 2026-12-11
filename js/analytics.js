@@ -1,6 +1,6 @@
 // ─── Anonymous page-view counter (GoatCounter) ────────
 // Same counter as the rest of the MakerLens family (see MakerLens Assets
-// js/analytics.js and https://makerlens.kokoroou.com/assets/privacy.html#analytics).
+// js/analytics.js and https://makerlens.kokoroou.com/privacy.html#analytics).
 // Sends ONE request per page load to GoatCounter's documented /count endpoint
 // (https://www.goatcounter.com/help/pixel). No cookies, no localStorage,
 // no fingerprinting. GoatCounter does not store IP addresses.

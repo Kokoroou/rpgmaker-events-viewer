@@ -65,8 +65,8 @@ Goal: the product is public, findable and measurable, and both MakerLens sites p
 | 1.1 | ~~**Publish**~~ | Done: <https://makerlens.kokoroou.com/events/>, deployed by `Kokoroou/makerlens` (one Cloudflare Worker for the family) | S |
 | 1.2 | ~~**Decide the repository name**~~ | Done: renamed to `rpgmaker-events-viewer` (matches `rpgmaker-assets-viewer`) | S |
 | 1.3 | ~~**Cross-link from MakerLens Assets**~~ | Done: MakerLens Assets roadmap item 17, a link in its About dialog; Events links back from the setup screen and About. Link only, no data shared between sites | S |
-| 1.4 | ~~**Anonymous page counter (GoatCounter)**~~ | Done: `js/analytics.js`, page views and referrer plus a few actions by fixed name, CSP `img-src` allows the counter; documented in the shared MakerLens privacy page (`/assets/privacy.html#analytics`) | S |
-| 1.5 | ~~**Feedback and star rating**~~ | Done: `js/feedback.js`, project `makerlens-events` in the feedback inbox (managed through its `/api/projects`), prompt only after the second game is loaded, like MakerLens Assets; documented in `/assets/privacy.html#feedback` | S–M |
+| 1.4 | ~~**Anonymous page counter (GoatCounter)**~~ | Done: `js/analytics.js`, page views and referrer plus a few actions by fixed name, CSP `img-src` allows the counter; documented in the shared MakerLens privacy page (`/privacy.html#analytics`) | S |
+| 1.5 | ~~**Feedback and star rating**~~ | Done: `js/feedback.js`, project `makerlens-events` in the feedback inbox (managed through its `/api/projects`), prompt only after the second game is loaded, like MakerLens Assets; documented in `/privacy.html#feedback` | S–M |
 | 1.6 | **SEO basics** | `canonical`, `og:url`, `og:image` (MakerLens style), `sitemap.xml`, `llms.txt`, favicon with the shared mark | S |
 | 1.7 | **`LEGAL.md` and FAQ** | Intended use (own games or games you may study), read-only, no upload, takedown policy; mirror MakerLens wording | S |
 | 1.8 | **Synthetic demo game** | A tiny self-made `data/` folder with a "True Ending" condition chain, for screenshots, the FAQ and launch posts. Never use real game data | S–M |
@@ -96,7 +96,7 @@ and feedback come in.
 ## How we decide
 
 Which phase item comes next is decided from anonymous usage counts and feedback (what is counted:
-[privacy page](https://makerlens.kokoroou.com/assets/privacy.html#analytics)); the owner keeps the
+[privacy page](https://makerlens.kokoroou.com/privacy.html#analytics)); the owner keeps the
 analysis and decision notes outside this repository. "Stop adding features" would mean: keep the site
 online and linked from MakerLens, fix bugs only.
 

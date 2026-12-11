@@ -26,7 +26,7 @@
    (private repo Kokoroou/feedbacks, project 'makerlens-events'):
      { project, kind, rating, comment, lang, meta: { opens (bucket), browser (bug only, removable) }, ref }
    NEVER sent: file, map, event or switch names, dialogue, game titles or any
-   other game data. Documented in MakerLens Assets privacy.html#feedback; update
+   other game data. Documented in the MakerLens privacy page (/privacy.html#feedback); update
    it if the payload changes. The endpoint is the only extra host in the CSP. */
 
 const FB_ENDPOINT = 'https://feedback.kokoroou.workers.dev/api/submit';

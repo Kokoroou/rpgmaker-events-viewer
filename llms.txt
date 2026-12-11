@@ -28,7 +28,7 @@ Guide and wiki writers, dataminers and speedrunners (what unlocks an ending or a
 
 - MakerLens Assets (images and audio of the same game): https://makerlens.kokoroou.com/assets/
 - MakerLens home: https://makerlens.kokoroou.com/
-- Privacy (no uploads, anonymous counter of page views and of a few actions by name only): https://makerlens.kokoroou.com/assets/privacy.html
+- Privacy (no uploads, anonymous counter of page views and of a few actions by name only): https://makerlens.kokoroou.com/privacy.html
 
 ## Source
 
