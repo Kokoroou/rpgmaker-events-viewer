@@ -71,7 +71,6 @@
   }
   #detail-panel.hidden { display: none; }   /* opens when a node is tapped (showDetail) */
   #graph-controls { top: 12px; bottom: auto; right: 12px; }
-  #edge-length { top: 0; bottom: auto; }
 }
 
 .detail-choice-hint { color: var(--t3); font-size: 12px; }

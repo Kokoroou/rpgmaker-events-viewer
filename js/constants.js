@@ -102,22 +102,14 @@ function clampLines(text, width, maxLines) {
   return out;
 }
 
-// Branch length (graph.js): the gap between two ranks comes in fixed steps. "auto" keeps one
-// step and gives an edge whose label needs more room 2 or 3 ranks (dagre's minLen), so only a
-// long branch grows; short / medium / long set every gap to 1, 2 or 3 steps. A label lies
+// Branch length (graph.js): the gap between two ranks is one EDGE_STEP; an edge whose label
+// needs more room spans 2 or 3 ranks (dagre's minLen), so only a long branch grows. A label lies
 // along its edge: it needs about 7px a clampLines() unit (12px text) plus room at both ends.
+// Nothing to set: the whole choice text is in the choice node.
 const EDGE_STEP = 65;
-const EDGE_LENGTHS = { auto: 0, short: 1, medium: 2, long: 3 };
-const EDGE_LENGTH_KEY = 'mle-graph';   // { edge } of this viewer (never sent)
 function edgeSteps(units) {
   const need = units ? Math.round(units * 7) + 30 : 0;
   return Math.min(3, Math.max(1, Math.ceil(need / EDGE_STEP)));
-}
-// → { rankSep, minLen(units) } for dagre; an unknown mode is "auto"
-function edgeLayout(mode) {
-  const fixed = EDGE_LENGTHS[mode];
-  if (!fixed) return { rankSep: EDGE_STEP, minLen: units => edgeSteps(units) };
-  return { rankSep: EDGE_STEP * fixed, minLen: () => 1 };
 }
 
 // Zoom of a fitted event page (graph.js fitGraph). Desktop: fit, but never past life size. Phones:

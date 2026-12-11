@@ -329,20 +329,11 @@ test('clampLines: wraps by words, caps the lines and marks what was left out', (
   assert.deepEqual(plain(clamp('', 10, 2)), []);
 });
 
-test('edgeLayout: auto grows only branches whose label needs it, fixed lengths set every gap', () => {
-  const get = load(['constants.js']);
-  const layout = get('edgeLayout'), step = get('EDGE_STEP');
-  const auto = layout('auto');
-  assert.equal(auto.rankSep, step);
-  assert.equal(auto.minLen(0), 1);            // no label: one step
-  assert.equal(auto.minLen(4), 1);            // "True" / "Else" fit
-  assert.equal(auto.minLen(14), 2);           // a medium choice: two steps
-  assert.equal(auto.minLen(20), 3);           // a long one: three
-  assert.equal(auto.minLen(200), 3);          // never more
-  assert.equal(layout('nonsense').rankSep, step);   // unknown → auto
-  for (const [mode, n] of [['short', 1], ['medium', 2], ['long', 3]]) {
-    const l = layout(mode);
-    assert.equal(l.rankSep, step * n);
-    assert.equal(l.minLen(20), 1);
-  }
+test('edgeSteps: a branch grows only when its label needs the room', () => {
+  const steps = load(['constants.js'])('edgeSteps');
+  assert.equal(steps(0), 1);      // no label: one step
+  assert.equal(steps(4), 1);      // "True" / "Else" fit
+  assert.equal(steps(14), 2);     // a medium choice: two steps
+  assert.equal(steps(20), 3);     // a long one: three
+  assert.equal(steps(200), 3);    // never more
 });
