@@ -1,5 +1,25 @@
 # Changelog
 
+## [1.2.0](https://github.com/Kokoroou/rpgmaker-events-viewer/compare/v1.1.0...v1.2.0) (2026-12-11)
+
+
+### Features
+
+* add BreadcrumbList JSON-LD to the start page ([#139](https://github.com/Kokoroou/rpgmaker-events-viewer/issues/139)) ([8c3e241](https://github.com/Kokoroou/rpgmaker-events-viewer/commit/8c3e2410d2e85de890b117a089010de9906efb92))
+* count WOLF RPG Editor, RPG Maker Unite, Unity and Ren'Py games by engine ([#140](https://github.com/Kokoroou/rpgmaker-events-viewer/issues/140)) ([4ffca21](https://github.com/Kokoroou/rpgmaker-events-viewer/commit/4ffca21767fb1ed69308cb237d7adab92a44fb37))
+* **graph:** wrap long node and branch text into capped lines ([#132](https://github.com/Kokoroou/rpgmaker-events-viewer/issues/132)) ([b902171](https://github.com/Kokoroou/rpgmaker-events-viewer/commit/b902171bf3b4b9babb64f640cb1079ef094a99c7))
+* move the event search into the header, split the brand, always show the tool switch ([#137](https://github.com/Kokoroou/rpgmaker-events-viewer/issues/137)) ([ecae71a](https://github.com/Kokoroou/rpgmaker-events-viewer/commit/ecae71ad5a6353fdd08e3c9b04f83574c2ffe86d))
+* move the inspector toggle into the graph toolbar, after Play ([#134](https://github.com/Kokoroou/rpgmaker-events-viewer/issues/134)) ([021f7ca](https://github.com/Kokoroou/rpgmaker-events-viewer/commit/021f7ca6e4378e00f3c70185874284d057ece3a3))
+* play a scene from a node of the inspector ([#129](https://github.com/Kokoroou/rpgmaker-events-viewer/issues/129)) ([e6fbf91](https://github.com/Kokoroou/rpgmaker-events-viewer/commit/e6fbf913335cee9886ecc094224258b61b40ba03))
+* show the comparison and database names in Conditional Branch nodes ([#135](https://github.com/Kokoroou/rpgmaker-events-viewer/issues/135)) ([8b5be82](https://github.com/Kokoroou/rpgmaker-events-viewer/commit/8b5be829a4cf0fd22287d7464de03919b5fc3d48))
+* write ids before names in Conditional Branch nodes ([#136](https://github.com/Kokoroou/rpgmaker-events-viewer/issues/136)) ([fa9a432](https://github.com/Kokoroou/rpgmaker-events-viewer/commit/fa9a432529dfe5168501ba6d95a0bba08fb539a9))
+
+
+### Bug Fixes
+
+* **graph:** centre branch labels along their edge and size edges to fit them ([#133](https://github.com/Kokoroou/rpgmaker-events-viewer/issues/133)) ([2b521b8](https://github.com/Kokoroou/rpgmaker-events-viewer/commit/2b521b81438435a54629d6501b4fbb53cb8e8103))
+* put Play from here on its own full-width row above the node ([#131](https://github.com/Kokoroou/rpgmaker-events-viewer/issues/131)) ([cfe6cc1](https://github.com/Kokoroou/rpgmaker-events-viewer/commit/cfe6cc1a2ae2ad7b2540bf5ab219031dfaadea24))
+
 ## [1.1.0](https://github.com/Kokoroou/rpgmaker-events-viewer/compare/v1.0.0...v1.1.0) (2026-12-09)
 
 
