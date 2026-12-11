@@ -55,6 +55,53 @@ function layoutPlan(count) {
   };
 }
 
+// Text of a graph node or edge label (graph.js), wrapped by words into lines of at most `width`
+// units (a CJK / full-width character counts 2, so 26 units is about 200px at 13px) and cut to
+// `maxLines` lines, the last one ending in "…" when text was left out. The explicit breaks keep
+// a long choice or message inside its node instead of running below it; the whole text stays in
+// the inspector and Find in this page. Returns the lines.
+const LABEL_WIDE = /[\u1100-\u115f\u2e80-\ua4cf\uac00-\ud7a3\uf900-\ufaff\ufe30-\ufe4f\uff00-\uff60\uffe0-\uffe6]/;
+function labelUnits(str) {
+  let u = 0;
+  for (const ch of str) u += LABEL_WIDE.test(ch) ? 2 : 1;
+  return u;
+}
+function clampLines(text, width, maxLines) {
+  const out = [];
+  let cut = false;
+  const push = line => { if (out.length < maxLines) out.push(line); else cut = true; };
+  for (const para of String(text == null ? '' : text).split('\n')) {
+    if (cut) break;
+    const tokens = para.trim().match(/[^\s]+/g) || [];
+    if (!tokens.length) { if (out.length) push(''); continue; }
+    let line = '';
+    for (let tok of tokens) {
+      // CJK text has no spaces: split it into characters so it can wrap anywhere
+      const parts = LABEL_WIDE.test(tok) ? Array.from(tok) : [tok];
+      for (let i = 0; i < parts.length; i++) {
+        let w = parts[i];
+        const glue = line && !(i > 0) ? ' ' : '';
+        if (labelUnits(line + glue + w) <= width) { line += glue + w; continue; }
+        if (line) { push(line); line = ''; }
+        while (labelUnits(w) > width) {        // one word longer than a line: hard break
+          let head = '';
+          for (const ch of w) { if (labelUnits(head + ch) > width) break; head += ch; }
+          push(head); w = w.slice(head.length);
+        }
+        line = w;
+      }
+    }
+    if (line) push(line);
+  }
+  while (out.length && out[out.length - 1] === '') { out.pop(); }
+  if (cut && out.length) {
+    let last = out[out.length - 1];
+    while (last && labelUnits(last + ' …') > width) last = Array.from(last).slice(0, -1).join('');
+    out[out.length - 1] = last.replace(/[\s.,;:、。，]+$/, '') + '…';
+  }
+  return out;
+}
+
 // Zoom of a fitted event page (graph.js fitGraph). Desktop: fit, but never past life size. Phones:
 // never under READ_MIN_ZOOM either, so the 13px node text stays at least 12px on screen; a page
 // that does not fit then scrolls (pan / pinch) instead of shrinking.

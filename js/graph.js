@@ -101,7 +101,7 @@ function cyStyle() {
         'color': NODE_COLORS.dialogue.text,
         'label': 'data(label)',
         'text-wrap': 'wrap',
-        'text-max-width': lens ? 220 : 200,
+        'text-max-width': 240,   // labels come pre-wrapped (nodeLabel → clampLines): this only catches wide glyphs
         'font-size': 13,   // never under 12px on screen: see fitGraph() for the zoom floor on phones
         'font-family': font,
         'padding': lens ? 14 : 12,
@@ -150,7 +150,14 @@ function cyStyle() {
         'text-background-color': bgBase,
         'text-background-opacity': 0.85,
         'text-background-padding': '3px',
-        'text-rotation': 'autorotate',
+        'text-background-shape': 'round-rectangle',
+        // level text: a branch label written along a steep edge was read sideways and ran over the nodes
+        'text-rotation': 'none',
+        'text-wrap': 'wrap',
+        'text-max-width': 200,
+        'line-height': 1.25,
+        'target-label': 'data(tlabel)',
+        'target-text-offset': 34,
       }
     },
     {
@@ -253,9 +260,21 @@ function drawGraph(nodes, edges, plan) {
       glowColor: activeNodeColors()[n.type]?.border || '#f59e0b',
     }});
   }
+  // A branch's label (choice text, True / Else) sits near the branch's first node, where the
+  // sibling edges are a node's width apart; at the middle they are close and the labels ran
+  // into each other. Labels of edges into a node several edges reach stay in the middle.
+  const typeOf = {}, inCount = {};
+  for (const n of nodes) typeOf[n.id] = n.type;
+  for (const e of edges) inCount[e.target] = (inCount[e.target] || 0) + 1;
+  let widest = 0;   // widest branch label, in clampLines() units: sets the room between siblings
   for (const e of edges) {
     const eid = `e_${e.source}_${e.target}_${Math.random().toString(36).slice(2,6)}`;
-    elements.push({ data: { id: eid, source: e.source, target: e.target, label: e.label || '', isJump: e.isJump || false } });
+    const label = e.label ? clampLines(e.isJump ? e.label : formatText(e.label), EDGE_TEXT_UNITS, EDGE_TEXT_LINES).join('\n') : '';
+    const near = !!label && !e.isJump && inCount[e.target] === 1
+      && (typeOf[e.source] === 'choice' || typeOf[e.source] === 'condition');
+    if (near) widest = Math.max(widest, ...label.split('\n').map(labelUnits));
+    elements.push({ data: { id: eid, source: e.source, target: e.target,
+      label: near ? '' : label, tlabel: near ? label : '', isJump: e.isJump || false } });
   }
 
   cy.batch(() => { cy.add(elements); });
@@ -264,8 +283,9 @@ function drawGraph(nodes, edges, plan) {
   cy.layout({
     name: 'dagre',
     rankDir: 'TB',
-    nodeSep: 40,
-    rankSep: 60,
+    // sibling branches sit at least one label apart (about 7px a unit at 12px, plus room for slanted edges), so their labels never meet
+    nodeSep: Math.max(40, Math.round(widest * 9) - 40),
+    rankSep: edges.some(e => e.label && !e.isJump) ? 90 : 60,   // room for the branch labels between ranks
     edgeSep: 10,
     padding: 32,
     ranker: plan.ranker,
@@ -398,19 +418,29 @@ function watchGraphSize(container) {
 // "  (shown if …)" after a choice that carries a rule
 function hintText(h) { return h && h.length ? `  (${h.join('; ')})` : ''; }
 
+// Node and edge text limits (units of clampLines(): a CJK character counts 2)
+const NODE_TEXT_UNITS = 30, NODE_TEXT_LINES = 6;
+const CHOICE_TEXT_LINES = 2, CHOICE_MAX_SHOWN = 6;
+const EDGE_TEXT_UNITS = 20, EDGE_TEXT_LINES = 2;
+
 function nodeLabel(n) {
   switch (n.type) {
     case 'dialogue': {
-      const spk = n.speaker ? n.speaker + '\n' : '';
-      const full = n.lines.map(l => formatText(l)).join('\n');
-      const txt = full.length > 120 ? full.slice(0, 120) + '…' : full;
-      return (spk + txt).trim() || '(empty text)';
+      const spk = n.speaker ? clampLines(formatText(n.speaker), NODE_TEXT_UNITS, 1) : [];
+      const txt = clampLines(n.lines.map(l => formatText(l)).join('\n'), NODE_TEXT_UNITS, NODE_TEXT_LINES);
+      return spk.concat(txt).join('\n').trim() || '(empty text)';
     }
     case 'choice': {
-      const full = n.choices.map((c, i) => `${i+1}. ${formatText(c)}${hintText(n.hints && n.hints[i])}`).join('\n');
-      return full.length > 120 ? full.slice(0, 120) + '…' : full;
+      // every choice gets its own lines, so a long first one never hides the others
+      const shown = n.choices.slice(0, CHOICE_MAX_SHOWN);
+      const lines = [];
+      shown.forEach((c, i) => {
+        lines.push(...clampLines(`${i+1}. ${formatText(c)}${hintText(n.hints && n.hints[i])}`, NODE_TEXT_UNITS, CHOICE_TEXT_LINES));
+      });
+      if (n.choices.length > shown.length) lines.push(`… +${n.choices.length - shown.length} more`);
+      return lines.join('\n');
     }
-    case 'condition': return n.label;
+    case 'condition': return clampLines(n.label, NODE_TEXT_UNITS, 3).join('\n');
     // lens look: plain words, since the arrow glyphs come from a fallback font whose width the canvas mis-measures (the text got clipped)
     case 'label':     return isLens() ? `label ${n.name}` : `▸ ${n.name}`;
     case 'jump':      return isLens() ? `jump to ${n.target}` : `↩ ${n.target}`;
@@ -420,7 +450,7 @@ function nodeLabel(n) {
 
 function formatText(str) {
   const resolved = resolveTextCodes(str || '');
-  return resolved.replace(/\\[A-Za-z]\[\d+\]/g, '').replace(/\\\./g, '').replace(/\\!/g, '').trim();
+  return resolved.replace(/\\[A-Za-z]+\[[^\]]*\]/g, '').replace(/\\\./g, '').replace(/\\!/g, '').trim();
 }
 
 function stripCodes(str) { return formatText(str); }
