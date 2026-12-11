@@ -318,6 +318,7 @@ function init() {
     S.detailOpen = !S.detailOpen;
     EL.detailPanel.classList.toggle('hidden', !S.detailOpen);
     EL.detailToggle.classList.toggle('active', S.detailOpen);
+    EL.detailToggle.setAttribute('aria-expanded', String(S.detailOpen));
   });
 
   EL.scenePlay.addEventListener('click', playNow);
@@ -405,6 +406,7 @@ function init() {
 
   EL.detailPanel.classList.add('hidden');
   EL.detailToggle.classList.remove('active');
+  EL.detailToggle.setAttribute('aria-expanded', 'false');
   clearDetail();
 
   // Take over what the user picked while this was loading (js/preboot.js), then fetch

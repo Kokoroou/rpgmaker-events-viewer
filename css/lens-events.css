@@ -290,7 +290,6 @@
     #save-btn { max-width: 160px; }
     #graph-controls { gap: 8px; padding: 6px; }
     #detail-panel { border-top: 1px solid var(--bd2); border-radius: 12px 12px 0 0; }
-    #detail-header { padding-right: 8px; }
 
     .ep-title { font-size: 22px; }
 
