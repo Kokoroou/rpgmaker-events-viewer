@@ -53,8 +53,6 @@ function showDetail(nodeData) {
   const body = EL.detailBody;
   body.innerHTML = '';
 
-  const head = el('div', 'detail-head');
-  head.appendChild(el('span', `detail-type-badge badge-${nodeData.type}`, typeName(nodeData.type)));
   const at = nodeListIndex(nodeData);
   if (at >= 0 && S.sceneEntry) {   // the page on screen plays (setSceneEntry in app.js)
     const play = el('button', 'btn-primary btn-sm detail-play');
@@ -64,9 +62,9 @@ function showDetail(nodeData) {
     play.appendChild(document.createTextNode('Play from here'));
     const entry = S.sceneEntry;
     play.addEventListener('click', () => openScene(entry, { auto: true, at }));
-    head.appendChild(play);
+    body.appendChild(play);
   }
-  body.appendChild(head);
+  body.appendChild(el('span', `detail-type-badge badge-${nodeData.type}`, typeName(nodeData.type)));
 
   switch (nodeData.type) {
     case 'dialogue': {
