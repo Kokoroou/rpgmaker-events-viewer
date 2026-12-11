@@ -229,11 +229,11 @@ test('describeCondition names switches, variables and actors, falls back to ids'
 
 test('describeCondition shows the comparison of a variable, gold and the timer', () => {
   reset();
-  assert.equal(describeCondition([1, 1, 0, 5, 0]), 'If [Variable: Gold Count] = 5');
-  assert.equal(describeCondition([1, 1, 0, 10, 1]), 'If [Variable: Gold Count] ≥ 10');
-  assert.equal(describeCondition([1, 1, 0, 3, 4]), 'If [Variable: Gold Count] < 3');
-  assert.equal(describeCondition([1, 1, 0, 0, 5]), 'If [Variable: Gold Count] ≠ 0');
-  assert.equal(describeCondition([1, 1, 1, 7, 3]), 'If [Variable: Gold Count] > [Variable #7]');
+  assert.equal(describeCondition([1, 1, 0, 5, 0]), 'If [Variable: Gold Count (#1)] = 5');
+  assert.equal(describeCondition([1, 1, 0, 10, 1]), 'If [Variable: Gold Count (#1)] ≥ 10');
+  assert.equal(describeCondition([1, 1, 0, 3, 4]), 'If [Variable: Gold Count (#1)] < 3');
+  assert.equal(describeCondition([1, 1, 0, 0, 5]), 'If [Variable: Gold Count (#1)] ≠ 0');
+  assert.equal(describeCondition([1, 1, 1, 7, 3]), 'If [Variable: Gold Count (#1)] > [Variable #7]');
   assert.equal(describeCondition([7, 100, 0]), 'If [Gold] ≥ 100');
   assert.equal(describeCondition([7, 50, 2]), 'If [Gold] < 50');
   assert.equal(describeCondition([3, 90, 1]), 'If [Timer] ≤ 1:30');

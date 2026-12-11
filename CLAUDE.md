@@ -103,7 +103,7 @@ A segmented control in the header (`css/switch.css`, same file as Assets; lit se
 - **After a branch** the flow goes on: every branch end (or the choice/condition itself, labelled, for an empty branch or a missing Else) gets an edge to the next node after End, so the graph stays one flow
 - **Labels** (118) / **Jumps** (119): collected into `labelMap` / `jumpQueue`, resolved as dashed back-edges after the main parse
 
-`describeCondition(params)` writes the whole Conditional Branch in words, comparison included (`If [Variable: Level] ≥ 10`, `If [Switch: Met King] is ON`, `If has [Item: Potion (#1)]`), reading `S.switches` / `S.variables` / `S.actors` and `S.db` (names by id from Items/Weapons/Armors/Skills/States/Classes.json, `dbNames()`, read async at commit for MV / MZ, then `redrawPage()`; other engines show `[Item #1]`).
+`describeCondition(params)` writes the whole Conditional Branch in words, comparison included (`If [Variable: Level (#3)] ≥ 10`, `If [Switch: Met King] is ON`, `If has [Item: Potion (#1)]`), reading `S.switches` / `S.variables` / `S.actors` and `S.db` (names by id from Items/Weapons/Armors/Skills/States/Classes.json, `dbNames()`, read async at commit for MV / MZ, then `redrawPage()`; other engines show `[Item #1]`).
 
 `resolveTextCodes(str)` expands `\N[n]` → actor name and `\V[n]` → variable name (with ID suffix).
 
