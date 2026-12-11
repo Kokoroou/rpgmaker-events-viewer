@@ -17,14 +17,14 @@ function describeCondition(params) {
   const hasS = typeof S !== 'undefined';
   const list = key => (hasS && S[key]) || [];
   const db = key => (hasS && S.db && S.db[key]) || [];
-  // [Kind: Name] for actors, [Kind #id] without a name.
+  // [Kind: Name] for switches and actors, [Kind #id] without a name.
   const named = (kind, names, id) => names[id] ? `[${kind}: ${names[id]}]` : `[${kind} #${id}]`;
-  // [Kind: Name (#id)] for switches, variables and database entries.
+  // [Kind: Name (#id)] for variables and database entries.
   const withId = (kind, names, id) => names[id] ? `[${kind}: ${names[id]} (#${id})]` : `[${kind} #${id}]`;
   const entry = (kind, key, id) => withId(kind, db(key), id);
   const onOff = v => (v === 1 ? 'is OFF' : 'is ON');
   switch (type) {
-    case 0: return `If ${withId('Switch', list('switches'), p[1])} ${onOff(p[2])}`;
+    case 0: return `If ${named('Switch', list('switches'), p[1])} ${onOff(p[2])}`;
     case 1: {
       const op = COND_OPS_VAR[p[4]] || '?';
       const v = id => withId('Variable', list('variables'), id);
