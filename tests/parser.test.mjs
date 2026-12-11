@@ -148,7 +148,7 @@ test('Conditional Branch: True and Else edges, switch name in the label', () => 
   ];
   const { nodes, edges } = parse(list);
   assert.equal(nodes[0].type, 'condition');
-  assert.equal(nodes[0].label, 'If [Switch: Met King] is ON');
+  assert.equal(nodes[0].label, 'If [Switch: Met King (#1)] is ON');
   assert.deepEqual(nodes[0].params, [0, 1, 0]);
   assert.equal(edge(edges, 'p_0', nodes[1].id).label, 'True');
   assert.equal(edge(edges, 'p_0', nodes[2].id).label, 'Else');
@@ -217,7 +217,7 @@ test('the parser never mutates the command list', () => {
 
 test('describeCondition names switches, variables and actors, falls back to ids', () => {
   reset();
-  assert.equal(describeCondition([0, 2, 0]), 'If [Switch: Door Open] is ON');
+  assert.equal(describeCondition([0, 2, 0]), 'If [Switch: Door Open (#2)] is ON');
   assert.equal(describeCondition([0, 99, 1]), 'If [Switch #99] is OFF');
   assert.equal(describeCondition([4, 1, 0]), 'If [Actor: Harold] is in the party');
   assert.equal(describeCondition([2, 'A', 0]), 'If [Self Switch A] is ON');
