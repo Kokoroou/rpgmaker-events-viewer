@@ -143,6 +143,16 @@ test('engineCode maps engine labels to the step codes (same as MakerLens Assets)
   const cases = [
     ['RPG Maker MZ', 'mz'], ['RPG Maker MV', 'mv'], ['MV/MZ', 'mvmz'], ['RPG Maker MV/MZ', 'mvmz'], ['RPG Maker XP', 'xp'],
     ['RPG Maker VX', 'vx'], ['RPG Maker VX Ace', 'vxace'], ['RPG Maker XP/VX/VX Ace', 'rgss'], ['RPG Maker 2000/2003', '2k'], ['RPG Maker 2000', '2000'], ['RPG Maker 2003', '2003'], [null, 'other'],
+    ['WOLF RPG Editor', 'wolf'], ['RPG Maker Unite', 'unite'], ['Unity', 'unity'], ["Ren'Py", 'renpy'],
   ];
   for (const [label, want] of cases) { assert.equal(engineCode(label), want, String(label)); assert.ok(CODES.step.includes(want)); }
+});
+
+test('the foreignEngine block is the same as MakerLens Assets\'', async () => {
+  const { readFileSync } = await import('node:fs');
+  const block = f => { const t = readFileSync(f, 'utf8'); return t.slice(t.indexOf('// ─── Engines other than RPG Maker'), t.indexOf('// ─── end of the block ───')); };
+  const own = block(new URL('../js/constants.js', import.meta.url));
+  assert.ok(own.includes('function foreignEngine'));
+  let other = null; try { other = block(new URL('../../rpgmaker-assets-viewer/js/constants.js', import.meta.url)); } catch {}
+  if (other) assert.equal(own, other, 'the foreignEngine block differs from MakerLens Assets');
 });
