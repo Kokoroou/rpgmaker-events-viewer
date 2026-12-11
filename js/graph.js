@@ -151,13 +151,10 @@ function cyStyle() {
         'text-background-opacity': 0.85,
         'text-background-padding': '3px',
         'text-background-shape': 'round-rectangle',
-        // level text: a branch label written along a steep edge was read sideways and ran over the nodes
-        'text-rotation': 'none',
+        'text-rotation': 'autorotate',
         'text-wrap': 'wrap',
         'text-max-width': 200,
         'line-height': 1.25,
-        'target-label': 'data(tlabel)',
-        'target-text-offset': 34,
       }
     },
     {
@@ -260,21 +257,14 @@ function drawGraph(nodes, edges, plan) {
       glowColor: activeNodeColors()[n.type]?.border || '#f59e0b',
     }});
   }
-  // A branch's label (choice text, True / Else) sits near the branch's first node, where the
-  // sibling edges are a node's width apart; at the middle they are close and the labels ran
-  // into each other. Labels of edges into a node several edges reach stay in the middle.
-  const typeOf = {}, inCount = {};
-  for (const n of nodes) typeOf[n.id] = n.type;
-  for (const e of edges) inCount[e.target] = (inCount[e.target] || 0) + 1;
-  let widest = 0;   // widest branch label, in clampLines() units: sets the room between siblings
+  // Branch labels sit at the middle of their edge, written along it (autorotate), at most 2
+  // short lines (clampLines): the whole choice text is in the choice node and the inspector.
+  let widest = 0;   // longest branch label line, in clampLines() units: sets the edge length
   for (const e of edges) {
     const eid = `e_${e.source}_${e.target}_${Math.random().toString(36).slice(2,6)}`;
     const label = e.label ? clampLines(e.isJump ? e.label : formatText(e.label), EDGE_TEXT_UNITS, EDGE_TEXT_LINES).join('\n') : '';
-    const near = !!label && !e.isJump && inCount[e.target] === 1
-      && (typeOf[e.source] === 'choice' || typeOf[e.source] === 'condition');
-    if (near) widest = Math.max(widest, ...label.split('\n').map(labelUnits));
-    elements.push({ data: { id: eid, source: e.source, target: e.target,
-      label: near ? '' : label, tlabel: near ? label : '', isJump: e.isJump || false } });
+    if (label && !e.isJump) widest = Math.max(widest, ...label.split('\n').map(labelUnits));
+    elements.push({ data: { id: eid, source: e.source, target: e.target, label, isJump: e.isJump || false } });
   }
 
   cy.batch(() => { cy.add(elements); });
@@ -283,9 +273,9 @@ function drawGraph(nodes, edges, plan) {
   cy.layout({
     name: 'dagre',
     rankDir: 'TB',
-    // sibling branches sit at least one label apart (about 7px a unit at 12px, plus room for slanted edges), so their labels never meet
-    nodeSep: Math.max(40, Math.round(widest * 9) - 40),
-    rankSep: edges.some(e => e.label && !e.isJump) ? 90 : 60,   // room for the branch labels between ranks
+    nodeSep: 40,
+    // a label lies along its edge: ranks sit a label's length apart (about 7px a unit at 12px) plus room at both ends
+    rankSep: widest ? Math.max(60, Math.round(widest * 7) + 50) : 60,
     edgeSep: 10,
     padding: 32,
     ranker: plan.ranker,
