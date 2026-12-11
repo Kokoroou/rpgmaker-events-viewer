@@ -114,7 +114,7 @@ function parseEventPage(list, prefix) {
           const allChoices = (cmd.parameters && cmd.parameters[0]) || [];
           const choices = allChoices.filter(c => c !== '').map(c => choiceParts(c).text);
           const hints = allChoices.filter(c => c !== '').map(c => choiceParts(c).hints);
-          add({ id, type: 'choice', choices, hints });
+          add({ id, type: 'choice', choices, hints, at: i });
           i++;
           const ends = [];
 
@@ -140,7 +140,7 @@ function parseEventPage(list, prefix) {
 
         case CMD.IF_CONDITION: {
           const id = nid();
-          add({ id, type: 'condition', label: describeCondition(cmd.parameters), params: cmd.parameters });
+          add({ id, type: 'condition', label: describeCondition(cmd.parameters), params: cmd.parameters, at: i });
           i++;
 
           const tb = parseBlock(i, indent + 1);
@@ -168,7 +168,7 @@ function parseEventPage(list, prefix) {
         case CMD.LABEL: {
           const id = nid();
           const name = cmd.parameters[0];
-          add({ id, type: 'label', name });
+          add({ id, type: 'label', name, at: i });
           labelMap[name] = id;
           i++;
           break;
@@ -177,7 +177,7 @@ function parseEventPage(list, prefix) {
         case CMD.JUMP_TO_LABEL: {
           const id = nid();
           const target = cmd.parameters[0];
-          add({ id, type: 'jump', target });
+          add({ id, type: 'jump', target, at: i });
           jumpQueue.push({ id, target });
           i++;
           break;

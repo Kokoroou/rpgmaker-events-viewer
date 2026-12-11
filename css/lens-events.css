@@ -103,7 +103,7 @@
   .page-tab.active { background: var(--t); color: var(--bg); }
   .page-tab:focus-visible { outline-offset: -2px; }
   #save-btn.on { border-color: var(--a); color: var(--a); background: var(--a10); }
-  #scene-play { box-shadow: none; }
+  #scene-play, .detail-play { box-shadow: none; }
 
   /* ── Graph canvas: dotted paper, controls as one framed group ── */
   #graph-wrap { background: radial-gradient(var(--bd2) 1px, transparent 1.2px) 0 0 / 22px 22px; }
@@ -286,7 +286,7 @@
     .page-tab.active { border-color: var(--t); }
     .setup-alt .btn-ghost, .alt-actions .btn-ghost, .alt-actions .btn-primary, #fb-send { min-height: 44px; height: 44px; }
     .privacy-note a { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; min-width: 44px; padding: 0 6px; }
-    #save-btn, #scene-play { height: 44px; padding: 0 14px; }
+    #save-btn, #scene-play, .detail-play { height: 44px; padding: 0 14px; }
     #save-btn { max-width: 160px; }
     #graph-controls { gap: 8px; padding: 6px; }
     #detail-panel { border-top: 1px solid var(--bd2); border-radius: 12px 12px 0 0; }
