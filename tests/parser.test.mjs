@@ -198,7 +198,7 @@ test('jumps resolve to their label as dashed back-edges, even when the label com
 
 test('a jump to a missing label stays as a node without a back-edge', () => {
   const { nodes, edges } = parse([c(119, 0, ['nowhere'])]);
-  assert.deepEqual(nodes, [{ id: 'p_0', type: 'jump', target: 'nowhere' }]);
+  assert.deepEqual(nodes, [{ id: 'p_0', type: 'jump', target: 'nowhere', at: 0 }]);
   assert.deepEqual(edges, []);
 });
 

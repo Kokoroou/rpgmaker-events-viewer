@@ -120,6 +120,7 @@ const Player = {
   // opts.cont: moving on from the scene on screen (toScene): the music, pictures, stage
   // size, hidden dialogue and auto play carry over, so one scene runs into the next.
   // opts.atEnd: open on the last message (going back from the next scene).
+  // opts.at: open at this command of the list (the inspector's Play from here).
   open(entry, opts) {
     opts = opts || {};
     if (!this.el) this.init();
@@ -128,7 +129,13 @@ const Player = {
     this.stop(cont);
     holdGraph(true);   // the page behind is laid out once the player closes (graph.js)
     this.list = entry.list;
-    this.steps = sceneTimeline(entry.list, playerCommon, { mapId: entry.mapId, evId: entry.evId });
+    const ctx = { mapId: entry.mapId, evId: entry.evId };
+    let start = 0;
+    if (opts.at >= 0) {   // Play from here: the way to that command (sceneTimelineFrom)
+      const t = sceneTimelineFrom(entry.list, playerCommon, ctx, opts.at);
+      this.steps = t.steps;
+      start = t.start;
+    } else this.steps = sceneTimeline(entry.list, playerCommon, ctx);
     this.missing = new Set();
     this.el.title.textContent = entry.title || 'Scene';
     this.el.sub.textContent = (entry.sub || '') + (S.save ? ` · from ${S.save.name}` : '');
@@ -156,7 +163,7 @@ const Player = {
     this.note();
     this.sceneButtons();
     if (opts.atEnd) this.render(Math.max(0, this.steps.length - 1), false);
-    else this.render(0, true);
+    else this.render(start, true);
     if (auto || opts.auto) this.setAuto(true);
   },
 

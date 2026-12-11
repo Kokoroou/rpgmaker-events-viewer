@@ -1651,8 +1651,9 @@ function sceneNext(st, getCommon, plain) {
   const choicesOf = cmd => {
     const p = cmd.parameters || [], parts = (p[0] || []).map(choiceParts), items = plain ? parts : parts.map(c => sceneText(c.text, st));
     const def = p[2] >= 0 && p[2] < items.length ? p[2] : 0;
-    const chosen = plain || items.length < 2 ? def : sceneBestChoice(st, cmd.indent || 0, items.length, def, getCommon);
     const top = st.frames[st.frames.length - 1];
+    const forced = top.force && top.force[top.i - 1];   // Play from here: the branch on the way (sceneForcePath)
+    const chosen = forced !== undefined ? forced : plain || items.length < 2 ? def : sceneBestChoice(st, cmd.indent || 0, items.length, def, getCommon);
     top.branch[cmd.indent || 0] = chosen;
     return { items, hints: parts.map(c => c.hints), chosen, indent: cmd.indent || 0, frame: st.frames.length - 1 };
   };
@@ -1705,7 +1706,8 @@ function sceneNext(st, getCommon, plain) {
       case 403: sceneSkipBranch(f, ind); break;   // "When Cancel": never taken
       case 111: {
         const q = p[0] === 4 ? sceneActorCondition(st, p) : p[0] === 12 ? sceneScriptCondition(st, String(p[1] || '')) : p;
-        let r = typeof q === 'boolean' ? q : sceneCondition(st, q);
+        const forced = f.force && f.force[f.i - 1];   // Play from here (sceneForcePath)
+        let r = forced !== undefined ? forced : typeof q === 'boolean' ? q : sceneCondition(st, q);
         if (r === false && p[0] === 4 && p[2] === 0) r = sceneWardrobe(st, f.list, f.i - 1, ind);
         if (!plain && Array.isArray(q) && (r === null || st.guess[sceneGuessKey(q)])) sceneAlternative(st, f, f.i - 1, ind);
         if (r === null && st.offSw && q[0] === 0) r = sceneAssume(st, q, false);   // a base layer redrawn
@@ -1869,6 +1871,46 @@ function sceneRun(st, getCommon) {
 
 function sceneTimeline(list, getCommon, ctx) {
   return sceneRun(sceneState(list, ctx), getCommon);
+}
+
+/* ── Play from here ──
+   The inspector's "Play from here" starts the player at one command of the list (a node of
+   the graph). The run goes the way that leads there: each Conditional Branch and Show
+   Choices around it takes the branch holding it, so the pictures, music and values built
+   up on the way are those of that path. The steps before it stay (the viewer can go back);
+   the player opens on the first step at or after the command. A command the run still does
+   not reach (a "When Cancel" branch, behind a jump) opens on the next step that is. */
+function sceneForcePath(list, at) {
+  const force = {};
+  let level = list[at] ? list[at].indent || 0 : 0;
+  for (let j = at - 1; j >= 0 && level > 0; j--) {
+    const c = list[j], ind = c.indent || 0;
+    if (ind !== level - 1) continue;   // a command of a deeper branch beside the way
+    let opener = j, value = true;      // a command right inside a Conditional Branch: its true side
+    if (c.code === 402 || c.code === 403 || c.code === 411) {
+      const want = c.code === 411 ? 111 : 102;
+      value = c.code === 402 ? (c.parameters || [])[0] : c.code === 411 ? false : undefined;
+      while (opener > 0 && !(list[opener].code === want && (list[opener].indent || 0) === ind)) opener--;
+      j = opener;
+    }
+    const code = list[opener].code;
+    if ((code === 111 || code === 102) && value !== undefined) force[opener] = value;
+    level = ind;
+  }
+  return force;
+}
+
+// The timeline of sceneTimeline, going the way to list[at]; start: the step to open on.
+function sceneTimelineFrom(list, getCommon, ctx, at) {
+  const st = sceneState(list, ctx), main = st.frames[0];
+  main.force = sceneForcePath(list, at);
+  const steps = [];
+  let start = -1, s;
+  while (steps.length < SCENE_MAX_STEPS && (s = sceneNext(st, getCommon))) {
+    steps.push(s);
+    if (start < 0 && (st.frames[0] !== main || main.i > at)) start = steps.length - 1;
+  }
+  return { steps, start: Math.max(0, start) };
 }
 
 // The viewer picked choice k at step i: the timeline from there follows that branch.

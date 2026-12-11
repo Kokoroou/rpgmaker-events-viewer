@@ -36,6 +36,12 @@ function typeName(t) {
   return { dialogue:'Dialogue', choice:'Choice', condition:'Condition', label:'Label', jump:'Jump' }[t] ?? t;
 }
 
+// Where a node starts in the page's command list (parser.js), or -1.
+function nodeListIndex(n) {
+  const at = n.type === 'dialogue' ? n.listStart : n.at;
+  return typeof at === 'number' ? at : -1;
+}
+
 /* ── Detail panel ────────────────────────────────────── */
 function showDetail(nodeData) {
   if (!nodeData) return;
@@ -47,8 +53,20 @@ function showDetail(nodeData) {
   const body = EL.detailBody;
   body.innerHTML = '';
 
-  const badge = el('span', `detail-type-badge badge-${nodeData.type}`, typeName(nodeData.type));
-  body.appendChild(badge);
+  const head = el('div', 'detail-head');
+  head.appendChild(el('span', `detail-type-badge badge-${nodeData.type}`, typeName(nodeData.type)));
+  const at = nodeListIndex(nodeData);
+  if (at >= 0 && S.sceneEntry) {   // the page on screen plays (setSceneEntry in app.js)
+    const play = el('button', 'btn-primary btn-sm detail-play');
+    play.type = 'button';
+    play.title = 'Play this page from this node, with its pictures, dialogue and sound';
+    play.appendChild(icon('play', 14));
+    play.appendChild(document.createTextNode('Play from here'));
+    const entry = S.sceneEntry;
+    play.addEventListener('click', () => openScene(entry, { auto: true, at }));
+    head.appendChild(play);
+  }
+  body.appendChild(head);
 
   switch (nodeData.type) {
     case 'dialogue': {
