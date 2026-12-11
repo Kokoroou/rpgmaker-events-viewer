@@ -138,9 +138,9 @@ Key fields:
 
 The tool never edits or exports game files. In-place dialogue editing and the map download were removed when the project joined the MakerLens brand, whose rules forbid editing or repackaging games (see MakerLens `docs/ROADMAP.md`, "Do not do"). Nodes cannot be dragged either (`autoungrabify`), so there is no undo/redo.
 
-### Sidebar search
+### Search (header)
 
-`#sb-search-input` at the top of the sidebar (`/` focuses it, Esc clears, Enter opens the first result). `searchAll(query)` in `search.js` (no DOM, tested in node) matches scenes (`findScenes()`) and events (common events, then map events of the maps read so far) by name or map name: every word must appear, case and accents ignored. While `S.search` has words, `renderSearchResults()` (sidebar.js) replaces the scenes, tree and common events; results grow as the background reading goes on.
+`#search-box` in the header (`#search-wrap`, same markup and CSS as MakerLens Assets, shown once a game is open: `body.has-files`; `/` focuses it, Esc clears, Enter opens the first result); its results fill the sidebar, so `openSearch()` (sidebar.js) opens the sidebar too. Phones have `#mobile-search-btn`: the box opens over the header (`body.search-open`, closed by `#search-close` or with the drawer in `setSidebar(false)`). The box gives way when the header is short of room (the buttons on the right never move), `#scan-status` is cut with an ellipsis once the box is at 160px and hides under 900px. `searchAll(query)` in `search.js` (no DOM, tested in node) matches scenes (`findScenes()`) and events (common events, then map events of the maps read so far) by name or map name: every word must appear, case and accents ignored. While `S.search` has words, `renderSearchResults()` (sidebar.js) replaces the scenes, tree and common events; results grow as the background reading goes on.
 
 ### Sidebar tree
 
@@ -170,7 +170,7 @@ The tool never edits or exports game files. In-place dialogue editing and the ma
 
 ## Header brand
 
-`#brand` holds two links: "MakerLens" (`#logo`) goes to the MakerLens home page, the "Events" chip (`#logo-tool`, `href` set to `location.pathname` by preboot.js) to this tool's start screen, closing an open game (everything is in memory). Same markup in MakerLens Assets.
+`#brand` holds two links: "MakerLens" (`#logo`) goes to the MakerLens home page, the "Events" chip (`#logo-tool`, `href` set to `location.pathname` by preboot.js) to this tool's start screen, closing an open game (everything is in memory). Same markup in MakerLens Assets. On phones (<= 640px) the chip stands where "Maker" starts on a wide screen (the mark's target reaches into the header padding to stay 44px wide); under 380px with a game open it hides to make room for the search button.
 
 ## Conventions
 

@@ -83,8 +83,23 @@ function countSearch(q) {
   if (!q) { searchCounted = ''; return; }
   searchCountTimer = setTimeout(() => { if (q !== searchCounted) { searchCounted = q; trackUse('search_run'); } }, 1500);
 }
+// The search box is in the header; its results fill the sidebar, so it opens with the search.
+// Phones: the box opens over the header (body.search-open), from the search button or "/".
+function openSearch() {
+  if (isPhone()) document.body.classList.add('search-open');
+  if (EL.sidebar.classList.contains('hidden')) setSidebar(true);
+  EL.searchBox.focus();
+  EL.searchBox.select();
+}
+function closeSearch() {
+  document.body.classList.remove('search-open');
+}
+
 function initSearch() {
-  const input = EL.sbSearchInput;
+  const input = EL.searchBox;
+  EL.mobileSearchBtn.addEventListener('click', openSearch);
+  EL.searchClose.addEventListener('click', () => { closeSearch(); setSidebar(false); });
+  input.addEventListener('focus', () => { if (EL.sidebar.classList.contains('hidden')) setSidebar(true); });
   let timer = 0;
   const apply = () => {
     clearTimeout(timer);
@@ -100,7 +115,7 @@ function initSearch() {
     if (e.key === 'Escape') {
       e.stopPropagation();
       if (input.value) { input.value = ''; apply(); }
-      else input.blur();
+      else { input.blur(); closeSearch(); }
     } else if (e.key === 'Enter') {
       apply();
       const first = EL.sbList.querySelector('.sb-result');

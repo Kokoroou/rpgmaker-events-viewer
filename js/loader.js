@@ -85,6 +85,8 @@ const PHONE = typeof matchMedia === 'function' ? matchMedia('(max-width: 600px)'
 function isPhone() { return !!(PHONE && PHONE.matches); }
 function setSidebar(open) {
   const m = open ? 'remove' : 'add';
+  // a phone's search box over the header goes with the drawer that holds its results
+  if (!open && typeof document !== 'undefined' && document.body) document.body.classList.remove('search-open');
   EL.sidebar.classList[m]('hidden');
   EL.sbResizer.classList[m]('hidden');
   if (EL.sbScrim) EL.sbScrim.hidden = !(open && isPhone());
@@ -339,6 +341,7 @@ async function loadFiles(files, id, guard, name) {
   S.remoteLink = files.remoteLink || null;   // only a game link keeps one
   S.folderHandle = files.folderHandle || null;   // a folder behind a directory handle keeps it
   syncSwitch();
+  if (typeof document !== 'undefined' && document.body) document.body.classList.add('has-files');   // the search box shows
   S.selectedMapId = null;
   S.selectedEvId = null;
   S.currentPage = null;
@@ -455,6 +458,7 @@ function finishLoad() {
   const totalEvents = [...S.maps.values()].reduce((s, m) => s + m.events.length, 0);
   const n = (k, word) => `${k} ${word}${k === 1 ? '' : 's'}`;
   EL.scanStatus.textContent = `${n(S.maps.size, 'map')} · ${n(totalEvents, 'event')}`;
+  EL.scanStatus.title = EL.scanStatus.textContent;   // read in full where the header cuts it
   setStatus('ok', `Loaded ${n(S.maps.size, 'map')} with ${n(totalEvents, 'event')} and ${n(S.commonEvents.length, 'common event')}.`);
   renderSidebar();
 }

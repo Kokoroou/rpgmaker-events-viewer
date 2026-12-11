@@ -2,7 +2,7 @@
 const EL = {};
 document.addEventListener('DOMContentLoaded', () => {
   [
-    'setup','sidebar','sb-list','sb-search-input',
+    'setup','sidebar','sb-list','search-box','search-close','mobile-search-btn',
     'scan-status','switch-tool','switch-go','setup-status','handoff','handoff-name','handoff-note','handoff-go','event-breadcrumb','page-tabs',
     'event-picker','event-list-grid','detail-panel','detail-body',
     'open-btn','about-btn','about-modal','about-close','theme-toggle',
@@ -395,13 +395,13 @@ function init() {
 
   document.addEventListener('keydown', e => {
     if (e.key === 'Escape') EL.aboutModal.classList.remove('open');
-    // "/" jumps to the sidebar search, unless typing somewhere or the player is open.
+    // "/" jumps to the search box, unless typing somewhere, no game is open or the player or
+    // a dialog is up.
     if (e.key === '/' && !e.ctrlKey && !e.metaKey && !e.altKey && !isTypingTarget(e.target)
-        && !EL.sidebar.classList.contains('hidden') && EL.graphView.classList.contains('visible')
-        && !(Player.el && !Player.el.root.hidden)) {
+        && document.body.classList.contains('has-files') && !EL.aboutModal.classList.contains('open')
+        && !(Player.el && !Player.el.root.hidden) && !Loader.active && !document.querySelector('dialog[open]')) {
       e.preventDefault();
-      EL.sbSearchInput.focus();
-      EL.sbSearchInput.select();
+      openSearch();
     }
   });
 

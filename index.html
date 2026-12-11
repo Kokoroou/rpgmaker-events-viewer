@@ -139,6 +139,20 @@
     <a class="logo-sub" id="logo-tool" href="./" title="MakerLens Events start page" aria-label="MakerLens Events start page">Events</a>
   </div>
 
+  <!-- Search (sidebar.js): results take the place of the sidebar's lists. Phones open it over the
+       header with the button below. -->
+  <div id="search-wrap" role="search">
+    <span id="search-icon"><svg width="16" height="16" aria-hidden="true"><use href="#i-search"/></svg></span>
+    <label for="search-box" class="sr-only">Search scenes and events</label>
+    <input type="search" id="search-box" placeholder="Search events…" autocomplete="off" spellcheck="false" title="Search scenes and events (/)">
+    <button class="btn-icon" id="search-close" type="button" title="Close search" aria-label="Close search">
+      <svg width="20" height="20" aria-hidden="true"><use href="#i-x"/></svg>
+    </button>
+  </div>
+  <button class="btn-icon" id="mobile-search-btn" type="button" title="Search" aria-label="Search scenes and events">
+    <svg width="20" height="20" aria-hidden="true"><use href="#i-search"/></svg>
+  </button>
+
   <div id="header-right">
     <span id="scan-status" aria-live="polite"></span>
     <div class="tool-switch" id="switch-tool" role="group" aria-label="MakerLens tools">
@@ -169,11 +183,6 @@
   <!-- ── Sidebar ── -->
   <nav id="sidebar" class="hidden" aria-label="Maps and common events">
     <div id="sb-header">Navigator</div>
-    <div id="sb-search" role="search">
-      <svg width="16" height="16" aria-hidden="true"><use href="#i-search"/></svg>
-      <label for="sb-search-input" class="sr-only">Search scenes and events</label>
-      <input type="search" id="sb-search-input" placeholder="Search events…" autocomplete="off" spellcheck="false" title="Search scenes and events (/)">
-    </div>
     <div id="sb-list"></div>
   </nav>
   <div id="sb-resizer" class="hidden"></div>

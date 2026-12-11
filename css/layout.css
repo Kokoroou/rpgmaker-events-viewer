@@ -15,6 +15,9 @@
   flex-direction: column;
 }
 
+/* Narrow windows: the search box keeps its room; the count is only a summary (as in Assets). */
+@media (max-width: 900px) { #scan-status { display: none; } }
+
 /* ── Mobile breakpoint (same as MakerLens Assets) ────── */
 @media (max-width: 600px) {
   #header               { gap: 6px; padding: 0 12px; }
@@ -25,6 +28,18 @@
   #open-btn .btn-label  { display: none; }
   #open-btn             { width: 44px; height: 44px; padding: 0; }
   #scan-status          { display: none; }
+  /* search: a button; the box opens over the header (body.search-open, sidebar.js) */
+  #search-wrap          { display: none; }
+  #mobile-search-btn    { display: inline-flex; margin-left: auto; }
+  body.search-open #search-wrap {
+    display: flex; align-items: center; gap: 8px;
+    position: absolute; inset: 0; z-index: 2;
+    margin: 0; padding: 0 8px 0 12px;
+    background: var(--bg);
+  }
+  body.search-open #search-icon { left: 23px; }
+  body.search-open #search-box { flex: 1; min-width: 0; height: 44px; font-size: 16px; }
+  body.search-open #search-close { display: inline-flex; }
   #about-panel          { padding: 22px 18px; }
   .sb-item, .sb-folder  { min-height: 44px; }
 
