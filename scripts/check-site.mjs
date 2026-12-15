@@ -22,7 +22,7 @@ const APP = 'index.html';
 const PAGES = [APP, 'faq.html'];
 const COUNTER = 'https://makerlens.goatcounter.com';
 const GAMES = 'https://*.workers.dev';   // game links (js/remote.js): games published with rpgmaker-web-toolkit
-const FEEDBACK = 'https://feedback.kokoroou.workers.dev';   // inbox in the private repo Kokoroou/feedbacks
+const FEEDBACK = 'https://feedback.kokoroou.workers.dev';   // the feedback inbox
 
 const errors = [];
 const fail = (file, msg) => errors.push(`${file}: ${msg}`);
