@@ -4,7 +4,7 @@ See how an RPG Maker game's events work: dialogue, choices and conditions as an 
 
 **[Try it live →](https://makerlens.kokoroou.com/events/)**
 
-**Who it's for:** guide and wiki writers, dataminers and speedrunners looking for what unlocks an ending or a hidden route; translators who need to know which branch a line belongs to; developers and writers who want a bird's-eye view of tangled events. Free, no account, no ads. Not an editor: to change events, use the RPG Maker editor. Part of the [MakerLens](https://makerlens.kokoroou.com/) family: to browse the same game's images and audio, use [MakerLens Assets](https://makerlens.kokoroou.com/assets/). (Formerly named LoreInsight.)
+**Who it's for:** guide and wiki writers, players and speedrunners looking for what unlocks an ending or a hidden route; translators who need to know which branch a line belongs to; developers and writers who want a bird's-eye view of tangled events. Free, no account, no ads. Not an editor: to change events, use the RPG Maker editor. Part of the [MakerLens](https://makerlens.kokoroou.com/) family: to browse the same game's images and audio, use [MakerLens Assets](https://makerlens.kokoroou.com/assets/). (Formerly named LoreInsight.)
 
 | Start screen | An event as a flow graph |
 |---|---|

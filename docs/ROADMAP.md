@@ -2,35 +2,22 @@
 
 This roadmap turns the LoreInsight prototype into **MakerLens Events**, the event-flow half of the
 MakerLens family (MakerLens Assets views a game's images and audio:
-<https://makerlens.kokoroou.com/assets/>). It comes from the idea evaluation of 2026-11-05.
+<https://makerlens.kokoroou.com/assets/>).
 
-**Direction:** MakerLens Events grows only as part of MakerLens: same audience and gesture as MakerLens Assets,
-a narrower job, so a separate brand would split the traffic. Free, no paid tier.
-
-## Why rebrand instead of growing LoreInsight alone
-
-- **Same audience, same gesture.** People who drop a game folder into MakerLens Assets are the people who
-  want to read its events. One brand lets one launch, one SEO footprint and one feedback loop serve both.
-- **The old name did not match searches.** Users search with RPG Maker words ("event", "common event",
-  "switch", "RPG Maker event viewer"). "Lore" reads as a worldbuilding app and "Insight" collides with
-  analytics products (LorInsight for WooCommerce).
-- **No technical moat.** The parser is small and easy to copy; what can be defended is brand and distribution,
-  which MakerLens already has.
-- **A real gap.** Existing event tools (Visual Event Editor, Drag's Debugger) are plugins inside the editor or
-  the running game. Nothing reads the event flow of a *released* game in the browser.
+**Direction:** MakerLens Events is part of MakerLens: same audience and gesture as MakerLens Assets, a narrower job.
 
 ## Positioning
 
-> For people who need to understand how an RPG Maker MV/MZ game works (ending conditions, dialogue branches,
+> For people who need to understand how an RPG Maker game works (ending conditions, dialogue branches,
 > which switch is turned on where) without the original project, **MakerLens Events** is an event-flow viewer
 > that runs in the browser and opens a whole game with one drag and drop. Unlike the RPG Maker editor and
 > in-editor plugins, it needs no plugin or project, reads released games, and files never leave the machine.
 
-- **Primary audience:** guide and wiki writers, dataminers, speedrunners (hidden routes, True Ending conditions).
+- **Primary audience:** guide and wiki writers, players and speedrunners (hidden routes, True Ending conditions).
   The key feature for them is the condition (switch / variable names), not the dialogue.
 - **Secondary:** translators who need to know which branch a line belongs to (Translator++ already handles
   the text itself), and developers or writers who want a bird's-eye view of tangled events (they already have
-  the editor and Visual Event Editor; only automatic checks such as dead ends would win them over).
+  the editor and Visual Event Editor; automatic checks such as dead ends would help them most).
 - **Bridge:** people who just opened the game in MakerLens Assets; one more drag and drop costs nothing.
 - **Not for:** editing or repackaging games (use the RPG Maker editor or Visual Event Editor).
 
@@ -66,11 +53,10 @@ Goal: the product is public, findable and measurable, and both MakerLens sites p
 | 1.2 | ~~**Decide the repository name**~~ | Done: renamed to `rpgmaker-events-viewer` (matches `rpgmaker-assets-viewer`) | S |
 | 1.3 | ~~**Cross-link from MakerLens Assets**~~ | Done: MakerLens Assets roadmap item 17, a link in its About dialog; Events links back from the setup screen and About. Link only, no data shared between sites | S |
 | 1.4 | ~~**Anonymous page counter (GoatCounter)**~~ | Done: `js/analytics.js`, page views and referrer plus a few actions by fixed name, CSP `img-src` allows the counter; documented in the shared MakerLens privacy page (`/privacy.html#analytics`) | S |
-| 1.5 | ~~**Feedback and star rating**~~ | Done: `js/feedback.js`, project `makerlens-events` in the feedback inbox (managed through its `/api/projects`), prompt only after the second game is loaded, like MakerLens Assets; documented in `/privacy.html#feedback` | S–M |
+| 1.5 | ~~**Feedback and star rating**~~ | Done: `js/feedback.js`, project `makerlens-events` in the feedback inbox, prompt only after the second game is loaded, like MakerLens Assets; documented in `/privacy.html#feedback` | S–M |
 | 1.6 | **SEO basics** | `canonical`, `og:url`, `og:image` (MakerLens style), `sitemap.xml`, `llms.txt`, favicon with the shared mark | S |
 | 1.7 | **`LEGAL.md` and FAQ** | Intended use (own games or games you may study), read-only, no upload, takedown policy; mirror MakerLens wording | S |
 | 1.8 | **Synthetic demo game** | A tiny self-made `data/` folder with a "True Ending" condition chain, for screenshots, the FAQ and launch posts. Never use real game data | S–M |
-| 1.9 | **Launch posts** | Announce with MakerLens on forums.rpgmakerweb.com and r/RPGMaker, using the demo ("find what unlocks the True Ending") | S |
 
 ## Phase 2: sharpen the primary job (weeks 3–8, while measuring)
 
@@ -80,7 +66,7 @@ and feedback come in.
 | # | Item | Why | Effort |
 |---|------|-----|--------|
 | 2.1 | **Switch and variable commands as nodes** (Control Switches 121, Control Variables 122, Control Self Switch 123) | Ending conditions are built from these; today they are invisible in the graph | M |
-| 2.2 | **"Where is switch N set?" reverse search** across all maps and common events | The core question of guide writers and dataminers; no other tool answers it for released games | M |
+| 2.2 | **"Where is switch N set?" reverse search** across all maps and common events | The core question of guide writers; no other tool answers it for released games | M |
 | 2.3 | **Event page conditions** (switch, variable, self switch, item, actor on page 2+) shown on the page tabs | Explains why a page appears; part of every hidden-route answer | S–M |
 | 2.4 | **Transfer Player (201) and Common Event (117) as links** | Lets users follow the story across maps and common events | M |
 | 2.5 | **Global text search** (dialogue, choices, names) | Translators and wiki editors find the event behind a line | S–M |
@@ -96,9 +82,7 @@ and feedback come in.
 ## How we decide
 
 Which phase item comes next is decided from anonymous usage counts and feedback (what is counted:
-[privacy page](https://makerlens.kokoroou.com/privacy.html#analytics)); the owner keeps the
-analysis and decision notes outside this repository. "Stop adding features" would mean: keep the site
-online and linked from MakerLens, fix bugs only.
+[privacy page](https://makerlens.kokoroou.com/privacy.html#analytics)).
 
 ## Do not do
 
@@ -107,6 +91,5 @@ online and linked from MakerLens, fix bugs only.
 | Editing, saving or repackaging game data | Leaves the read-only role; the RPG Maker editor and Visual Event Editor already do it |
 | Uploading, syncing or sharing game data (share links, cloud saves, AI calls with event text) | Breaks the privacy promise shared with MakerLens (nothing leaves the device) |
 | Loading anything from third-party hosts (CDNs, web fonts) | CSP and offline promise; vendor instead |
-| Charging for the tool | MakerLens is a free community toolkit; a shared donate link is the most |
 | Analytics with game details (file, map or event names, text) | Same rule as MakerLens |
 | Bringing back the LoreInsight name in the UI | One brand: MakerLens |

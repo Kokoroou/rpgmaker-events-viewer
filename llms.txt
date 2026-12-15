@@ -16,7 +16,7 @@ Open a released RPG Maker game (the game folder, or its `data/` folder). For MV 
 
 ## Who it's for
 
-Guide and wiki writers, dataminers and speedrunners (what unlocks an ending or a hidden route), translators who need to know which branch a line belongs to, and developers or writers who want a bird's-eye view of tangled events. Not an editor: to change events, use the RPG Maker editor. Meant for games you own or have permission to inspect.
+Guide and wiki writers, players and speedrunners (what unlocks an ending or a hidden route), translators who need to know which branch a line belongs to, and developers or writers who want a bird's-eye view of tangled events. Not an editor: to change events, use the RPG Maker editor. Meant for games you own or have permission to inspect.
 
 ## Use it
 

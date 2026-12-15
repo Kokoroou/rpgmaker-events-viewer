@@ -1,7 +1,7 @@
 # Product Vision
 
 > **Name and positioning (2026-11-05).** The product is **MakerLens Events**, the event-flow half of the MakerLens family
-> (MakerLens Assets views images and audio). Positioning: for people who need to understand how an RPG Maker MV/MZ game
+> (MakerLens Assets views images and audio). Positioning: for people who need to understand how an RPG Maker game
 > works — ending conditions, dialogue branches, which switch is turned on where — without the original project,
 > MakerLens Events is an event-flow viewer that runs in the browser and opens a whole game with one drag and drop.
 > Unlike the RPG Maker editor and in-editor plugins such as Visual Event Editor, it needs no plugin or project, reads
@@ -17,7 +17,7 @@ The core feature: let users drag and drop an RPG Maker game's `data/` folder int
 
 **The gap:** The existing ecosystem has translation tools, in-editor node editors (Visual Event Editor, Visual Dialogue Branches) and runtime debuggers, but no static web tool that reads the event flow of a released game directly from its files.
 
-**Guide creators, wiki editors and dataminers** (primary audience) need to:
+**Guide creators, wiki editors and players looking for hidden routes** (primary audience) need to:
 - Map conditions for unlocking hidden routes
 - Track True Ending requirements
 - Plan optimal speedrun paths
