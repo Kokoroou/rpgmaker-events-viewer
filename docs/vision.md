@@ -1,7 +1,7 @@
 # Product Vision
 
 > **Name and positioning (2026-11-05).** The product is **MakerLens Events**, the event-flow half of the MakerLens family
-> (MakerLens Assets views images and audio). Positioning: for people who need to understand how an RPG Maker MV/MZ game
+> (MakerLens Assets views images and audio). Positioning: for people who need to understand how an RPG Maker game
 > works — ending conditions, dialogue branches, which switch is turned on where — without the original project,
 > MakerLens Events is an event-flow viewer that runs in the browser and opens a whole game with one drag and drop.
 > Unlike the RPG Maker editor and in-editor plugins such as Visual Event Editor, it needs no plugin or project, reads
