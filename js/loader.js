@@ -261,18 +261,32 @@ async function loadFiles(files, id, guard, name) {
   S.dataExt = ext;
   S.lcfEncoding = lcfEnc;   // RPG Maker 2000/2003: the code page of the game's text
   S.save = null;   // a save belongs to the game it came from (save.js)
+  S.adv = null;    // TS_ADVsystem settings / scenarios (adv.js)
+  S.advScenes = [];
+  S.selectedAdv = null;
   if (typeof syncSave === 'function') syncSave();
   S.mapFiles = new Map([...mapFiles].sort((a, b) => a[0] - b[0]));
   // The game folder (parent of data/), for the scene player's pictures and audio (media.js).
   if (typeof Media !== 'undefined') {
     // RPG Maker 2000/2003 from a file list: the game root is the folder of RPG_RT.ldb.
     const lcfRoot = lcf && [...fileMap.keys()].find(k => /(^|\/)RPG_RT\.ldb$/i.test(k));
+    const dataRoot = dataPrefix ? dataPrefix.replace(/data\/$/i, '') : '';
     let root = files.mediaRoot || (files.gameRoot ? treeRoot(files.gameRoot.fs, files.gameRoot.node)
       : lcfRoot ? filesRoot(fileMap, lcfRoot.replace(/RPG_RT\.ldb$/i, ''))
-      : dataPrefix ? filesRoot(fileMap, dataPrefix.replace(/data\/$/i, '')) : null);
+      : dataPrefix ? filesRoot(fileMap, dataRoot) : null);
+    // The picked folder above a www/ game root: TS_ADVsystem keeps its scenario/ files
+    // beside www/ as well as inside it (adv.js).
+    let outer = null;
+    if (!files.mediaRoot) {
+      if (files.gameOuter) outer = treeRoot(files.gameOuter.fs, files.gameOuter.node);
+      else if (!files.gameRoot && dataRoot) {
+        const parentPrefix = dataRoot.replace(/[^/]+\/$/, '');
+        if (parentPrefix && parentPrefix !== dataRoot) outer = filesRoot(fileMap, parentPrefix);
+      }
+    }
     if (engine) root = rgssMediaRoot(root);   // Graphics/ where MV has img/
     if (lcf) root = lcfMediaRoot(root);       // Picture/, FaceSet/, Music/, Sound/
-    Media.reset(root, system);
+    Media.reset(root, system, outer);
     // Plugin text keys (\REM_MAP[…]) → the game's loc/ files (loc.js); the page on screen
     // is drawn again once they are in.
     S.loc = null;
@@ -315,6 +329,22 @@ async function loadFiles(files, id, guard, name) {
         S.tachie = true;
         if (typeof renderSidebar === 'function') renderSidebar();   // more scenes now
       }
+      // TS_ADVsystem: scenes live in the game's scenario/ files, read and decoded in
+      // small batches; the sidebar lists them once parsed (adv.js).
+      if (typeof advConfig === 'function') {
+        const ac = advConfig(t);
+        if (ac) {
+          S.adv = ac;
+          const roots = [Media.root, Media.outerRoot].filter(Boolean);
+          if (roots.length && typeof advLoadScenarios === 'function') {
+            advLoadScenarios(roots, ac, { cancelled: () => id !== current }).then(list => {
+              if (id !== current) return;
+              S.advScenes = list;
+              if (typeof renderSidebar === 'function') renderSidebar();   // more scenes now
+            }).catch(() => {});
+          }
+        }
+      }
       if (t.indexOf('TRP_Skit') < 0) return;
       const cfg = skitConfig(t);
       if (!cfg) return;
@@ -338,6 +368,7 @@ async function loadFiles(files, id, guard, name) {
   if (typeof document !== 'undefined' && document.body) document.body.classList.add('has-files');   // the search box shows
   S.selectedMapId = null;
   S.selectedEvId = null;
+  S.selectedAdv = null;
   S.currentPage = null;
   mapReads = new Map();
   loadInfo = { total: S.mapFiles.size, done: 0, picked: false };
@@ -517,11 +548,11 @@ const FS_ENTRY = {
 // data/*.json files only; nothing is read until text() is called. The folder above
 // it (the game root, where img/ and audio/ live) rides along as files.gameRoot.
 async function findDataFiles(root, fs, onDir) {
-  let level = [{ dir: root, path: '', parent: null }];
+  let level = [{ dir: root, path: '', parent: null, top: root }];
   const seen = [];   // every name listed, for notGameMessage() when nothing is found
   for (let depth = 0; depth <= DATA_DEPTH && level.length; depth++) {
     const next = [];
-    for (const { dir, path, parent } of level) {
+    for (const { dir, path, parent, top } of level) {
       if (onDir) onDir(path);
       const kids = await fs.list(dir);
       for (const k of kids) seen.push(path + k.name + (k.isDir ? '/' : ''));
@@ -541,11 +572,14 @@ async function findDataFiles(root, fs, onDir) {
         }));
         // data/'s parent is the game root; RPG Maker 2000/2003 keeps its data in the root itself.
         out.gameRoot = files.some(k => /\.lmu$/i.test(k.name)) ? { fs, node: dir } : parent ? { fs, node: parent } : null;
+        // The picked folder above a game root (a folder holding www/data/): the TS_ADVsystem
+        // scenario/ files may live beside www/ as well as inside it (adv.js).
+        out.gameOuter = top && parent && top !== parent && parent !== dir ? { fs, node: top } : null;
         return out;
       }
       kids.filter(k => k.isDir && !SKIP_DIRS.test(k.name))
         .sort((a, b) => (/^data$/i.test(b.name) ? 1 : 0) - (/^data$/i.test(a.name) ? 1 : 0))
-        .forEach(k => next.push({ dir: k.node, path: path + k.name + '/', parent: dir }));
+        .forEach(k => next.push({ dir: k.node, path: path + k.name + '/', parent: dir, top }));
     }
     level = next;
   }
@@ -586,7 +620,7 @@ function openFolder(root, fs, way = 'dir_pick') {
 function remoteMedia(list, api) {
   const files = new Map();
   for (const rel of Object.keys(list)) {
-    if (!/^(img|audio)\//.test(rel) && rel !== 'js/plugins.js') continue;
+    if (!/^(img|audio|scenario)\//.test(rel) && rel !== 'js/plugins.js' && rel !== 'js/plugins/TS_ADVsystem.js') continue;
     files.set(rel, {
       name: rel.split('/').pop(),
       arrayBuffer: () => api.blob(rel).then(b => b.arrayBuffer()),

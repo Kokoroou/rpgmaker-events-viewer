@@ -49,9 +49,11 @@ function renderSidebarItems(listEl) {
 // Scenes of maps show up once the background reading has reached them.
 const SCENES_SHOWN = 30;
 function sceneItem(sc) {
-  const active = sc.kind === 'common'
-    ? S.selectedMapId === 'common' && S.selectedEvId === sc.evId
-    : S.selectedMapId === sc.mapId && S.selectedEvId === sc.evId && S.selectedPage === sc.page;
+  const active = sc.kind === 'adv'
+    ? S.selectedAdv === sc.advId
+    : sc.kind === 'common'
+      ? S.selectedMapId === 'common' && S.selectedEvId === sc.evId
+      : S.selectedMapId === sc.mapId && S.selectedEvId === sc.evId && S.selectedPage === sc.page;
   const item = el('div', 'sb-item sb-scene' + (active ? ' active' : ''));
   item.title = `${sc.where} · ${sc.stats.pictures} pictures · ${sc.stats.messages} messages · click to preview`;
   item.appendChild(iconEl('play'));

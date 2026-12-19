@@ -25,6 +25,9 @@ const S = {
   searchExpanded:   { scenes: false, events: false },   // every result, not the first few
   folderHandle:     null,       // directory handle of the open folder, for the switch to Assets (memory only; js/handoff.js)
   sceneEntry:       null,       // the page on screen as a scene: what the Play buttons play (app.js, player.js)
+  selectedAdv:      null,       // the scenario shown in the Scenes list, if any (adv.js)
+  adv:              null,       // TS_ADVsystem settings of the open game (adv.js; null when not used)
+  advScenes:        [],         // TS_ADVsystem scenario scenes: { id, name, list, stats } (adv.js)
   skit:             null,       // TRP_Skit portrait settings from js/plugins.js (skit.js)
   troops:           null,       // MV / MZ: per troop its battle event pages' lists (Troops.json, scenes.js)
   menuCommons:      null,       // common events a menu plugin runs in a menu screen, from js/plugins.js (scenes.js)

@@ -34,6 +34,7 @@ async function selectMap(mapId) {
   S.selectedMapId = mapId;
   S.selectedEvId  = null;
   S.selectedPage  = 0;
+  S.selectedAdv   = null;
   S.currentPage   = null;
   setSceneEntry(null);
   renderSidebar();
@@ -60,6 +61,7 @@ function selectCommonEvent(evId) {
   S.selectedMapId = 'common';
   S.selectedEvId  = evId;
   S.selectedPage  = 0;
+  S.selectedAdv   = null;
   renderSidebar();
   showGraphView();
 
@@ -116,6 +118,7 @@ function selectEvent(mapId, evId, page = 0) {
   S.selectedMapId = mapId;
   S.selectedEvId  = evId;
   S.selectedPage  = page;
+  S.selectedAdv   = null;
 
   const mapData = S.maps.get(mapId);
   const ev = mapData?.events.find(e => e.id === evId);
@@ -139,6 +142,7 @@ function selectEvent(mapId, evId, page = 0) {
 
 function selectPage(pi) {
   S.selectedPage = pi;
+  S.selectedAdv = null;
   trackUse('graph_view');   // each time a page's flow is shown
   if (typeof Feedback !== 'undefined') Feedback.noteUse();   // a main feature used (js/feedback.js)
   const tabs = EL.pageTabs.querySelectorAll('.page-tab');
@@ -219,8 +223,21 @@ function syncSave(error) {
 }
 
 // A scene from the sidebar (or the player's next / previous scene): show it in the
-// graph, then play it.
+// graph, then play it. A TS_ADVsystem scenario (adv.js) has no event page in the graph:
+// it plays straight from its scenario command list.
 function playScene(sc, opts) {
+  if (sc.kind === 'adv') {
+    S.selectedMapId = null;
+    S.selectedEvId  = null;
+    S.selectedPage  = 0;
+    S.selectedAdv   = sc.advId;
+    S.currentPage   = null;
+    setSceneEntry(null);
+    renderSidebar();
+    openScene(sc, opts);
+    return;
+  }
+  S.selectedAdv = null;
   if (sc.kind === 'common') selectCommonEvent(sc.evId);
   else selectEvent(sc.mapId, sc.evId, sc.page);
   if (S.sceneEntry) openScene(S.sceneEntry, opts);

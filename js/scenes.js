@@ -133,5 +133,11 @@ function findScenes() {
       });
     }
   }
+  // TS_ADVsystem scenarios (adv.js): files of the game's scenario/ folder, already decoded
+  // and turned into command lists; their names are the scenario ids.
+  for (const sc of (typeof S !== 'undefined' && S.advScenes) || []) {
+    out.push({ kind: 'adv', advId: sc.id, page: 0, name: sc.name, where: 'Scenario',
+      title: sc.name, sub: 'Scenario', stats: sc.stats || sceneStats(sc.list), list: sc.list });
+  }
   return out;
 }

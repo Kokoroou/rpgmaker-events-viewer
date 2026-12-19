@@ -161,6 +161,7 @@ function filesRoot(files, prefix) {
 
 const Media = {
   root: null,          // treeRoot() / filesRoot(), or null (the data/ folder itself was opened)
+  outerRoot: null,     // the picked folder above the game root, when it is different (adv.js scenario/ lookups)
   key: '',             // System.json encryptionKey
   rm2k: false,         // RPG Maker 2000/2003 (lcf.js): .xyz images, palette entry 0 transparent
   screen: null,        // Promise<{width, height, guess?}> (guess: MV's default, nothing read)
@@ -168,11 +169,12 @@ const Media = {
   urls: new Map(),     // 'img/pictures/name' → Promise<blob URL | null>
   spines: new Map(),   // skeleton file → Promise<{data, atlas, images} | null> (spine.js)
 
-  reset(root, system) {
+  reset(root, system, outerRoot) {
     for (const p of this.urls.values()) p.then(u => { if (u) URL.revokeObjectURL(u); });
     this.urls = new Map();
     this.spines = new Map();
     this.root = root;
+    this.outerRoot = outerRoot || null;
     this.key = (system && system.encryptionKey) || '';
     this.rm2k = !!(system && system.engine === 'rm2k');
     this.grown = null;
