@@ -1372,11 +1372,15 @@ function sceneSpeakers(list) {
 // "[Name]" alone on a line (a translation's speaker header): a short name in square
 // brackets, up to three words, none starting in lower case and no sentence punctuation
 // (a short note in brackets after it, "[Guard (old)]", is part of the name), so a note
-// such as "[Item obtained]" stays text.
+// such as "[Item obtained]" stays text. Control codes around them are dropped, and a
+// name placeholder (\N[n] / \V[n], e.g. "[\V[12]]" or "[\V[12] / \V[14]]") counts as
+// one word: its brackets belong to the code, not to the header.
 function sceneBracketName(key) {
-  const m = String(key).match(/^[\[［]\s*([^\[\]［］\n]{1,30}?)\s*[\]］]$/);
+  const k = sceneHeaderKey(key);
+  const m = k.match(/^[\[［]\s*((?:\\[NnVv]\[\d+\]|[^\[\]［］\n]){1,30}?)\s*[\]］]$/);
   if (!m) return false;
-  const bare = m[1].replace(/(\S)\s*[(（][^()（）]{1,12}[)）]$/, '$1');   // a short note after the name is part of it
+  const bare = m[1].replace(/\\[NnVv]\[\d+\]/g, 'Name')
+    .replace(/(\S)\s*[(（][^()（）]{1,12}[)）]$/, '$1');   // a short note after the name is part of it
   const words = bare.split(/\s+/);
   return words.length <= 3 && !words.some(w => /^[a-z]/.test(w)) &&
     !/^[\d\s]+$/.test(bare) && !/[.!?…。！？,，、:：;；"“”「」『』()（）<>\\~～♥♡]/.test(bare);
@@ -1384,10 +1388,11 @@ function sceneBracketName(key) {
 
 // A message that opens with a speaker in square brackets, the text on the same line or
 // below: "[Name] @tag > text" (a translation tool's header: an id after "@", a ">" before
-// the text) or "[Name] text". Control codes around them are dropped. → { label, key, rest,
-// marked } (marked: an "@tag" or a ">" says it is a header), else null.
+// the text) or "[Name] text". Control codes around or inside them are dropped. → { label,
+// key, rest, marked } (marked: an "@tag" or a ">" says it is a header), else null.
 const SCENE_CODES = '(?:[ \\t\u3000]|\\\\(?![NnVv]\\[)[A-Za-z]+\\[[^\\]\\n]*\\]|\\\\[.|!<>^{}$])*';
-const SCENE_BRACKET_HEAD = new RegExp('^' + SCENE_CODES + '([\\[［][^\\[\\]［］\\n]{1,30}[\\]］])' +
+const SCENE_BRACKET_HEAD = new RegExp('^' + SCENE_CODES +
+  '([\\[［](?:\\\\[A-Za-z]+\\[[^\\]\\n]*\\]|[^\\[\\]［］\\n]){1,30}?[\\]］])' +
   SCENE_CODES + '(@[\\w.\\-]+)?' + SCENE_CODES + '([>＞》])?' + SCENE_CODES);
 function sceneBracketHead(raw) {
   const m = String(raw).match(SCENE_BRACKET_HEAD);
