@@ -294,6 +294,34 @@ test('variable text code shows the scene value, a script-read actor name, or fal
   assert.deepEqual(lines(steps), ['Harold Hero name ?', 'Rena Hero name 7', '?']);
 });
 
+test('a name-input placeholder variable shows the actor default name or Player; scene and save values win', () => {
+  const { run, timeline } = setup();
+  run(`S.variables = ['', 'Gold Count', '〇〇名前代入枠', '〇〇名前枠', '〇〇名前入力用'];
+       S.actors = ['', 'Harold', 'Aoi'];
+       S.actorStart = [null, { name: 'Harold', classId: 1, equips: [] }, { name: 'Aoi', classId: 1, equips: [] }];
+       S.maps = new Map([[3, { mapId: 3, mapName: 'start', events: [{ id: 1, pages: [{ list: [
+         { code: 303, indent: 0, parameters: [2, 7] },
+         { code: 122, indent: 0, parameters: [2, 2, 0, 4, '$game_actors[2].name'] },
+         { code: 122, indent: 0, parameters: [3, 3, 0, 4, '$game_actors[2].name'] }
+       ] }] }] }]]);`);
+  const steps = timeline([
+    ...say([String.raw`\V[2] and \V[4] and \V[1]`]),
+    c(122, 0, [2, 2, 0, 4, '$game_actors[2].name']),
+    ...say([String.raw`\V[2]`]),
+    c(320, 0, [2, 'Ren']),
+    ...say([String.raw`\V[3]`]),
+    c(122, 0, [2, 2, 0, 4, "'Chosen'"]),
+    ...say([String.raw`\V[2]`]),
+  ]);
+  assert.deepEqual(lines(steps), ['Aoi and Player and Gold Count', 'Aoi', 'Ren', 'Chosen']);
+  const saved = setup();
+  saved.run(`S.variables = ['', '', '〇〇名前代入枠']; S.maps = new Map();
+             S.actorStart = [null, null, { name: 'Aoi', classId: 1, equips: [] }];
+             S.save = { name: 'save', switches: {}, variables: { 2: 'Taro' }, self: {}, actors: {}, party: [] }`);
+  const savedSteps = saved.timeline([...say([String.raw`\V[2]`])]);
+  assert.deepEqual(lines(savedSteps), ['Taro']);
+});
+
 test('an MZ plugin command that shows a picture by file name makes a scene and a picture', () => {
   const { run, timeline } = setup();
   const show = (name, type = 'EROEVENT') => c(357, 0, ['Pics', 'DisplayPic', 'Show', { picname: name, pictype: type }]);

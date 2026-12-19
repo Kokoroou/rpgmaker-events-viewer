@@ -27,7 +27,10 @@ function describeCondition(params) {
     case 0: return `If ${named('Switch', list('switches'), p[1])} ${onOff(p[2])}`;
     case 1: {
       const op = COND_OPS_VAR[p[4]] || '?';
-      const v = id => withId('Variable', list('variables'), id);
+      const v = id => {
+        const name = parserVariable(id);
+        return name ? `[Variable #${id}: ${name}]` : `[Variable #${id}]`;
+      };
       return `If ${v(p[1])} ${op} ${p[2] === 1 ? v(p[3]) : String(p[3])}`;
     }
     case 2: return `If [Self Switch ${p[1]}] ${onOff(p[2])}`;
@@ -86,13 +89,20 @@ function dbNames(text) {
   return out;
 }
 
+// A variable's display name: the default name / Player for a name-input placeholder
+// (constants.js), else the variable's name in System data.
+function parserVariable(id) {
+  if (typeof variableLabel === 'function') return variableLabel(id);
+  return (typeof S !== 'undefined' && S.variables && S.variables[id]) || '';
+}
+
 function resolveTextCodes(str) {
   if (typeof locText === 'function') str = locText(str);   // plugin text keys (loc.js)
   if (!str || typeof S === 'undefined') return str ? textTags(str) : '';
   return textTags(str)
     .replace(/\\[Nn]\[(\d+)\]/g, (_, n) => parserName(S.actors[+n]) || `\\N[${n}]`)
     .replace(/\\[Vv]\[(\d+)\]/g, (_, n) => {
-      const name = S.variables[+n];
+      const name = parserVariable(+n);
       return name ? `${name}(${n})` : `\\V[${n}]`;
     });
 }
@@ -120,7 +130,7 @@ function choiceCondition(cond) {
   const words = { '==': ' = ', '===': ' = ', '!=': ' ≠ ', '!==': ' ≠ ', '>=': ' ≥ ', '<=': ' ≤ ', '<': ' < ', '>': ' > ', '&&': ' and ', '||': ' or ' };
   return cond.trim()
     .replace(/\bs\[(\d+)\]/g, (_, n) => name(hasS && S.switches, +n, 'switch'))
-    .replace(/\bv\[(\d+)\]/g, (_, n) => name(hasS && S.variables, +n, 'variable'))
+    .replace(/\bv\[(\d+)\]/g, (_, n) => parserVariable(+n) || `variable #${n}`)
     .replace(/\s*(===?|!==?|>=|<=|<|>|&&|\|\|)\s*/g, (_, op) => words[op])
     .replace(/\s+/g, ' ');
 }

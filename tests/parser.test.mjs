@@ -3,8 +3,8 @@ import { test } from 'node:test';
 import { c, load, plain } from './helpers.mjs';
 
 const get = load(['constants.js', 'parser.js', 'state.js']);
-const { parseEventPage, parseMapJson, parseCommonEvents, describeCondition, resolveTextCodes, S, VISIBLE_CODES } =
-  get('({ parseEventPage, parseMapJson, parseCommonEvents, describeCondition, resolveTextCodes, S, VISIBLE_CODES })');
+const { parseEventPage, parseMapJson, parseCommonEvents, describeCondition, resolveTextCodes, choiceParts, S, VISIBLE_CODES } =
+  get('({ parseEventPage, parseMapJson, parseCommonEvents, describeCondition, resolveTextCodes, choiceParts, S, VISIBLE_CODES })');
 
 const parse = list => plain(parseEventPage(list, 'p'));
 const edge = (edges, source, target) => edges.find(e => e.source === source && e.target === target);
@@ -274,6 +274,37 @@ test('resolveTextCodes expands \\N[n] and \\V[n], keeps unknown codes', () => {
   assert.equal(resolveTextCodes('\\N[7] \\V[7]'), '\\N[7] \\V[7]');
   assert.equal(resolveTextCodes(''), '');
   assert.equal(resolveTextCodes(undefined), '');
+});
+
+test('a name-input placeholder variable shows the actor default name or Player, normal variables stay', () => {
+  reset();
+  S.variables = ['', 'Gold Count', '〇〇名前代入枠', '〇〇名前枠', '〇〇名前入力用', 'Name Input', 'プレイヤー名', '名前', '〇〇ネーム枠'];
+  S.actors = ['', 'Harold', 'Aoi', 'Mio'];
+  S.actorStart = [null, { name: 'Harold', classId: 1, equips: [] }, { name: 'Aoi', classId: 1, equips: [] }, { name: 'Mio', classId: 1, equips: [] }];
+  S.maps = new Map([[3, { mapId: 3, mapName: 'start', events: [{ id: 1, pages: [{ list: [
+    c(303, 0, [2, 7]), c(122, 0, [2, 2, 0, 4, '$game_actors[2].name']),
+    c(122, 0, [3, 3, 0, 4, '$gameActors.actor(2).name()']),
+    c(122, 0, [8, 8, 0, 4, '$game_actors[2].name']), c(122, 0, [8, 8, 0, 4, '$game_actors[3].name']),
+  ] }] }] }]]);
+  assert.equal(resolveTextCodes('\\V[2] and \\V[3] and \\V[4]'), 'Aoi(2) and Aoi(3) and Player(4)');
+  assert.equal(resolveTextCodes('\\V[5]'), 'Player(5)');
+  assert.equal(resolveTextCodes('\\V[1] \\V[6] \\V[7]'), 'Gold Count(1) プレイヤー名(6) 名前(7)');
+  assert.equal(resolveTextCodes('\\V[8]'), 'Player(8)');
+  assert.equal(describeCondition([1, 2, 0, 5, 0]), 'If [Variable #2: Aoi] = 5');
+  assert.equal(describeCondition([1, 4, 1, 2, 0]), 'If [Variable #4: Player] = [Variable #2: Aoi]');
+  assert.deepEqual(plain(choiceParts('if(v[2]===1)Hi')), { text: 'Hi', hints: ['shown if Aoi = 1'] });
+  S.save = { variables: { 2: 'Saved Name' } };
+  assert.equal(resolveTextCodes('\\V[2] \\V[3]'), 'Saved Name(2) Aoi(3)');
+  S.save = null;
+  S.maps = new Map();
+  assert.equal(resolveTextCodes('\\V[2]'), 'Player(2)');
+  S.maps = undefined;
+  assert.equal(resolveTextCodes('\\V[2]'), 'Player(2)');
+  S.maps = new Map();
+  S.actorStart = [];
+  S.actorDb = [];
+  S.actors = ['', 'Harold'];
+  S.variables = ['', 'Gold Count'];
 });
 
 test('parseMapJson keeps events and pages, names from MapInfos or a Map### fallback', () => {
