@@ -1180,7 +1180,8 @@ function scenePlace(p, st) {
 // Text codes: actor names resolved, the speaker of "\n<Name>" (Yanfly message core)
 // lifted out, HTML-like tags handled by textTags() (<br> = new line), every other
 // control code (\C[2], \I[5], \., \|, \# …) dropped. \V[n]: the scene's value when
-// known, else the variable's name in System.json, else "?".
+// known, else the variable's name in System.json (a name-input placeholder shows the
+// actor's default name or "Player", constants.js), else "?".
 function sceneText(str, st) {
   return textTags(typeof locText === 'function' ? locText(str) : str)
     .replace(/\\\\/g, '\u0000')
@@ -1190,7 +1191,10 @@ function sceneText(str, st) {
     })
     .replace(/\\[Vv]\[(\d+)\]/g, (_, n) => {
       if (st && +n in st.vars) return String(st.vars[+n]);
-      return (typeof S !== 'undefined' && S.variables && S.variables[+n]) || '?';
+      const label = typeof variableLabel === 'function'
+        ? variableLabel(+n, id => { const a = st && sceneActor(st, id); return a && a.name; })
+        : (typeof S !== 'undefined' && S.variables && S.variables[+n]);
+      return label || '?';
     })
     .replace(/\\[A-Za-z]+\[[^\]]*\]/g, '')
     .replace(/\\[A-Za-z]+<[^>]*>/g, '')

@@ -129,6 +129,78 @@ function newlineCodes(str) {
   return str.replace(/(\\\\)|\\n(?!\[|[crl]?<)|\\N(?![A-Za-z\[<])/g, (m, escaped) => escaped || '\n');
 }
 
+/* ── Name-input variables ──
+   Some games keep a name the player types in (RPG Maker's Name Input) in a variable and
+   put that variable in their messages. Without a save or a scene value, \V[n] would
+   otherwise show the variable's name, which is only a marker (…名前代入枠, …名前枠,
+   …名前入力…, "Name Input"). Such a variable shows the actor's default name when the game
+   copies one into it (Control Variables from $game_actors[N].name), else "Player". */
+const NAME_INPUT_VARIABLE = /(?:(?:名前|ネーム|なまえ)(?:(?:代入|入力|記入|登録)(?:枠|欄|用)?|枠|欄)|(?:^|[^A-Za-z])name[\s_-]*(?:input|entry)(?:[\s_-]*(?:slot|box))?)\s*$/i;
+const NAME_INPUT_PLAYER = 'Player';
+function isNameInputVariable(name) { return NAME_INPUT_VARIABLE.test(String(name == null ? '' : name).trim()); }
+
+// The actor whose name a game copies into a name-input variable, from the common events and
+// maps loaded so far; 0 when unknown or when two actors disagree.
+let nameInputCache = { maps: null, commons: null, size: -1, actors: null };
+function nameInputActor(id) {
+  const hasS = typeof S !== 'undefined';
+  const maps = hasS && S.maps ? S.maps : null;
+  const commons = hasS && S.commonEvents ? S.commonEvents : null;
+  const size = maps && typeof maps.size === 'number' ? maps.size : 0;
+  if (nameInputCache.maps !== maps || nameInputCache.commons !== commons || nameInputCache.size !== size) {
+    const actors = {};
+    const scan = list => {
+      for (const c of list || []) {
+        if (!c || c.code !== 122) continue;
+        const p = c.parameters || [];
+        if (p[3] !== 4) continue;
+        const src = String(p[4] == null ? '' : p[4]).trim().replace(/;$/, '').trim();
+        const m = /^\$game_actors\[\s*(\d+)\s*\]\.name$/.exec(src) || /^\$gameActors\.actor\(\s*(\d+)\s*\)\.name(?:\(\s*\))?$/.exec(src);
+        if (!m) continue;
+        const actor = +m[1];
+        for (let v = p[0], last = p[1]; v <= last && v - p[0] < 1000; v++) {
+          if (!(v in actors)) actors[v] = actor;
+          else if (actors[v] !== actor) actors[v] = 0;
+        }
+      }
+    };
+    for (const ce of commons || []) scan(ce && ce.list);
+    if (maps && typeof maps.values === 'function') {
+      for (const m of maps.values()) {
+        for (const ev of (m && m.events) || []) for (const pg of (ev && ev.pages) || []) scan(pg && pg.list);
+      }
+    }
+    nameInputCache = { maps, commons, size, actors };
+  }
+  return (nameInputCache.actors && nameInputCache.actors[id]) || 0;
+}
+
+function actorDefaultName(id) {
+  if (typeof S === 'undefined' || !id) return '';
+  const start = S.actorStart && S.actorStart[id];
+  if (start && typeof start === 'object' && start.name) return start.name;
+  const db = S.actorDb && S.actorDb[id];
+  if (typeof db === 'string' && db) return db;
+  const name = S.actors && S.actors[id];
+  return typeof name === 'string' ? name : '';
+}
+
+// What \V[id] reads as: a value from an open save, the actor's default name (or "Player")
+// for a name-input placeholder, else the variable's name ('' when unknown). actorName
+// lets the scene player read the actor's name from its own state.
+function variableLabel(id, actorName) {
+  const name = typeof S !== 'undefined' && S.variables ? S.variables[id] : '';
+  if (!name) return '';
+  if (!isNameInputVariable(name)) return name;
+  const save = typeof S !== 'undefined' && S.save;
+  const saved = save && save.variables ? save.variables[id] : undefined;
+  if (saved !== undefined && saved !== null && String(saved).trim() !== '') return String(saved);
+  const actor = nameInputActor(id);
+  let dflt = actor && typeof actorName === 'function' ? actorName(actor) : '';
+  if (!dflt && actor) dflt = actorDefaultName(actor);
+  return dflt || NAME_INPUT_PLAYER;
+}
+
 // A speech bubble plugin's tag ("<qp:event,width,x,y>"): where the window goes, not text.
 const SCENE_BUBBLE_TAG = /<qp:[^<>\n]*>/gi;
 
