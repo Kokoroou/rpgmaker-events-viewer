@@ -512,6 +512,27 @@ test('a name alone on the first line of a message becomes the speaker name', () 
     ['Guard', 'Halt.'], ['Guard', 'Who goes there?'], ['', 'Just one line.'], ['Harold', 'It is me.'], ['', 'Not repeated\na line.']]);
 });
 
+test('a repeated narrative or sound-effect first line stays text, a bracketed role stays a name', () => {
+  const { timeline } = setup();
+  const steps = timeline([
+    ...say(['La \\I[122] la \\I[122] la \\I[122] la \\I[122]', 'The wind blew.']),
+    ...say(['La \\I[122] la \\I[122] la \\I[122] la \\I[122]', 'The leaves fell.']),
+    ...say(['\\I[122] hum \\I[122] hum \\I[122] hum', 'Again.']),
+    ...say(['\\I[122] hum \\I[122] hum \\I[122] hum', 'And again.']),
+    ...say(['The wind blew through the trees', 'It was cold.']),
+    ...say(['The wind blew through the trees', 'Very cold.']),
+    ...say(['A quiet voice', 'Long ago.']),
+    ...say(['A quiet voice', 'Very long ago.']),
+    ...say(['Guard', 'Halt.']), ...say(['Guard', 'Who goes there?']),
+    ...say(['Old Man', 'Hm.']), ...say(['Old Man', 'Eh.']),
+    ...say(['\\C[2] [merchant] \\C[0]', 'Coins.']),
+    ...say(['\\C[2] [merchant] \\C[0]', 'More coins.']),
+    c(0, 0)]);
+  assert.deepEqual(steps.map(s => s.msg.name),
+    ['', '', '', '', '', '', '', '', 'Guard', 'Guard', 'Old Man', 'Old Man', 'merchant', 'merchant']);
+  assert.equal(steps[0].msg.text.includes('The wind blew.'), true);
+});
+
 test('picture codes after a name alone on the first line (LL_StandingPictureMV) do not hide the speaker', () => {
   const { timeline } = setup();
   const steps = timeline([
