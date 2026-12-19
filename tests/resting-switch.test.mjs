@@ -66,6 +66,33 @@ test('a switch also turned on elsewhere is no battle mode', () => {
   assert.match(names(setup({ list }).timeline(1))[0], /50:alice/);
 });
 
+test('a troop battle event setting the switch ON is still inside battle', () => {
+  const troopText = JSON.stringify([null, ...Array.from({ length: 6 }, (_, i) => ({
+    id: i + 1, pages: [{ list: [call(2), ...(i === 0 ? [set(BATTLE, true)] : []), c(0, 0)] }],
+  }))]);
+  assert.deepEqual(names(setup({ troopText }).timeline(1)),
+    ['1:room 20:alice', '1:room 20:alice 10:bob'].map(sorted));
+});
+
+test('the field standing slots are erased before the CG replaces the standing image', () => {
+  const list = {
+    30: [set(BATTLE, true), c(0, 0)],
+    31: [set(BATTLE, false), c(0, 0)],
+    32: [c(235, 0, [11]), c(235, 0, [19]), c(0, 0)],
+    33: [...ifOn(BATTLE, [pic(51, 'standA', 1), pic(59, 'standB', 1)], [pic(11, 'fieldA', 1), pic(19, 'fieldB', 1)]), c(0, 0)],
+    34: [pic(81, 'cg'), ...say('CG line'), c(0, 0)],
+    35: [call(33), ...say('Standing 1'), ...say('Standing 2'), call(32), call(34), c(0, 0)],
+  };
+  const troopText = JSON.stringify([null, ...Array.from({ length: 6 }, (_, i) => ({
+    id: i + 1, pages: [{ list: [call(30), ...(i === 0 ? [set(BATTLE, true)] : []), c(0, 0)] }],
+  }))]);
+  assert.deepEqual(names(setup({ list, troopText }).timeline(35)), [
+    '11:fieldA 19:fieldB',
+    '11:fieldA 19:fieldB',
+    '81:cg',
+  ]);
+});
+
 test('a switch few events turn off after reading is no argument', () => {
   const list = { 1: commons[1], 10: commons[10], 11: commons[11], 6: [...ifOn(STORY, [pic(2, 'a', 1)], []), c(0, 0)] };
   const { run } = setup({ list, troopText: null });
