@@ -103,7 +103,8 @@ function sceneFromStart(st, list) {
      checked it (SCENE_ARGUMENT_USES such events or more).
    - A battle mode: turned ON, outside any branch, only by the common event the troops'
      battle events call (SCENE_BATTLE_TROOPS troops or more, S.troops), and OFF
-     somewhere else. Not for a scene that is itself played in battle (a troop calls it,
+     somewhere else. A troop's own battle event setting it ON is still inside battle,
+     not "elsewhere". Not for a scene that is itself played in battle (a troop calls it,
      directly or through other common events).
    Both start OFF; what the scene, its callers or a save sets still holds. */
 const SCENE_ARGUMENT_USES = 5;
@@ -156,19 +157,19 @@ function sceneBattleModes() {
   const starts = new Set(Object.keys(callers).map(Number).filter(id => callers[id] >= SCENE_BATTLE_TROOPS));
   if (!starts.size) return { modes, battle };
   const on = new Set(), off = new Set(), elsewhere = new Set();
-  const scan = (list, start) => {
+  const scan = (list, start, battleOnly) => {
     for (const c of list || []) {
       if (c.code !== 121) continue;
       const [from, to, value] = c.parameters;
       for (let id = from; id <= to; id++) {
         if (value !== 0) off.add(id);
         else if (start && !c.indent) on.add(id);
-        else elsewhere.add(id);
+        else if (!battleOnly) elsewhere.add(id);   // a troop battle event runs in battle only
       }
     }
   };
   for (const [id, list] of commons) scan(list, starts.has(id));
-  for (const lists of S.troops) for (const list of lists) scan(list);
+  for (const lists of S.troops) for (const list of lists) scan(list, false, true);
   for (const m of (S.maps ? S.maps.values() : [])) for (const ev of m.events) for (const pg of ev.pages) scan(pg.list);
   for (const id of on) if (off.has(id) && !elsewhere.has(id)) modes.push(id);
   return { modes, battle };
