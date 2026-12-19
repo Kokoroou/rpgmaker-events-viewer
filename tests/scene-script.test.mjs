@@ -280,7 +280,7 @@ test('backslash-hash is dropped like other unknown text codes', () => {
 test('variable text code shows the scene value, a script-read actor name, or falls back', () => {
   const { run, timeline } = setup();
   run(`S.variables = ['', '', 'Hero name']; S.actorStart = { 1: { name: 'Harold', classId: 1, equips: [] } }`);
-  const head = String.raw`\C[2][\V[1]]\C[0] \V[2] \V[3]`;
+  const head = String.raw`\C[2]\V[1]\C[0] \V[2] \V[3]`;
   const steps = timeline([
     c(122, 0, [1, 1, 0, 4, '$game_actors[1].name']),
     ...say([head]),
@@ -291,7 +291,7 @@ test('variable text code shows the scene value, a script-read actor name, or fal
     c(122, 0, [1, 1, 0, 4, 'something.unreadable()']),
     ...say([String.raw`\V[1]`]),
   ]);
-  assert.deepEqual(lines(steps), ['[Harold] Hero name ?', '[Rena] Hero name 7', '?']);
+  assert.deepEqual(lines(steps), ['Harold Hero name ?', 'Rena Hero name 7', '?']);
 });
 
 test('an MZ plugin command that shows a picture by file name makes a scene and a picture', () => {
@@ -506,6 +506,40 @@ test('a name in square brackets alone on the first line becomes the speaker name
     ['Clerk', 'Sorry, we are closed.'], ['Old Man', 'Hm.'],
     ['', '[Item obtained]\nA key.'], ['', '[Wait...]\nNothing.'],
     ['守衛(41)', 'Halt.'], ['Guard (old)', 'Hm.']]);
+});
+
+test('a name placeholder in square brackets on the first line becomes the speaker name', () => {
+  const { run, timeline } = setup();
+  run(`S.variables = ['', '', 'Speaker name', 'Other name']; S.actors = ['', 'Harold']`);
+  const steps = timeline([
+    ...say(['\\C[2][\\V[2]]\\C[0]', 'Line one.', 'Line two.']),
+    ...say(['[\\N[1]]', 'Halt.']),
+    ...say(['\\C[2] [\\V[2] / \\V[3]] \\C[0]', 'Together.']),
+    ...say(['[\\C[2]\\V[2]\\C[0]]', 'Coloured inside.']),
+    ...say(['\\C[2][Item obtained]\\C[0]', 'A key.']),
+    ...say(['[\\V[2] items]', 'Stays text.']),
+    ...say(['[Wait...]', 'Nothing.']), c(0, 0)]);
+  assert.deepEqual(steps.map(s => [s.msg.name, s.msg.text]), [
+    ['Speaker name', 'Line one.\nLine two.'],
+    ['Harold', 'Halt.'],
+    ['Speaker name / Other name', 'Together.'],
+    ['Speaker name', 'Coloured inside.'],
+    ['', '[Item obtained]\nA key.'],
+    ['', '[Speaker name items]\nStays text.'],
+    ['', '[Wait...]\nNothing.']]);
+});
+
+test('a "[Name] text" header with a placeholder in the brackets becomes the speaker name', () => {
+  const { run, timeline } = setup();
+  run(`S.variables = ['', '', 'Speaker name']`);
+  const steps = timeline([
+    ...say(['[\\V[2]] @tag > Hello there.']),
+    ...say(['[\\V[2]] Again.']),
+    ...say(['[\\V[2]] Once more.']), c(0, 0)]);
+  assert.deepEqual(steps.map(s => [s.msg.name, s.msg.text]), [
+    ['Speaker name', 'Hello there.'],
+    ['Speaker name', 'Again.'],
+    ['Speaker name', 'Once more.']]);
 });
 
 test('a "[Name] @tag > text" header on the first line becomes the speaker name', () => {
