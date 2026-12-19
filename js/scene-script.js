@@ -1345,6 +1345,15 @@ function sceneIsSpeaker(label, face, speakers) {
   return game.repeated.has(key) || game.habit && words.length <= 4 && !words.some(w => /^[a-z]/.test(w));
 }
 
+// A repeated first line is a speaker only when it reads like a short name, not a
+// sentence or a sound effect ("Ah \I[122] ah ...", "The wind blew ..."): one word,
+// or two or three words with no lower-case word of a sentence in them.
+function sceneNameLine(k) {
+  const words = k.split(/\s+/).filter(Boolean);
+  if (!words.length || words.length > 3) return false;
+  return words.length === 1 || !words.some(w => /^[a-z]/.test(w));
+}
+
 // First lines that are a speaker written as a plain first line of a message: the same
 // short line (no sentence punctuation) opens two or more messages of the list that have
 // more lines under it. "Name:" labels that do are kept with their colon. A "[Name]" that
@@ -1367,7 +1376,10 @@ function sceneSpeakers(list) {
   }
   set = new Set();
   for (const [k, n] of count) {
-    if (n >= 2 && (sceneLabel(k) || k.length <= 30 && !/[.!?…。！？,，、:：;；"”」』)）~～♥♡\\]/.test(k))) set.add(k);
+    if (n < 2) continue;
+    if (sceneLabel(k)) { set.add(k); continue; }
+    if (k.length > 30 || /[.!?…。！？,，、:：;；"”」』)）~～♥♡\\]/.test(k)) continue;
+    if (/^[\[［]/.test(k) || sceneNameLine(k)) set.add(k);
   }
   for (const [k, n] of heads) if (n >= 2) set.add('[]' + k);
   SPEAKER_CACHE.set(list, set);
