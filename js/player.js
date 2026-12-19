@@ -471,9 +471,12 @@ const Player = {
       img.dataset.origin = p.origin;
       img.dataset.fit = p.fit ? '1' : '';
       // A skit portrait layer (skit.js): centred on a tenth of the screen width, its bottom edge
-      // at the screen's bottom plus an offset.
-      img.style.left = (p.skit ? Math.floor(p.x * this.W) : p.x) + 'px';
-      img.style.top = (p.skit ? this.H + p.y : p.y) + 'px';
+      // at the screen's bottom plus an offset. A picture with `center` (the TS_ADVsystem
+      // plugin's showPicture, adv.js) is placed from the middle of the stage by an offset.
+      const px = p.center ? Math.floor(this.W / 2 + p.x) : p.x;
+      const py = p.center ? Math.floor(this.H / 2 + p.y) : p.y;
+      img.style.left = (p.skit ? Math.floor(p.x * this.W) : px) + 'px';
+      img.style.top = (p.skit ? this.H + p.y : py) + 'px';
       img.style.transform = (p.origin === 1 ? 'translate(-50%, -50%) ' : p.origin === 2 ? 'translate(-50%, -100%) ' : '') + `scale(${p.sx / 100}, ${p.sy / 100})`;
       // A picture a plugin shows by name (no place known): the whole stage, picture centred and fitted.
       if (p.fit) {

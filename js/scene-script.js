@@ -1767,22 +1767,28 @@ function sceneNext(st, getCommon, plain) {
         const id = scenePicId(st, p[0]), name = scenePicName(st, p[1]);
         if (id === null) break;   // P_VARIABLE_VALID with the number's variable unknown
         if (st.blank) delete st.blank[id];
-        if (name) sceneShow(st, id, Object.assign({ name, dur: 0 }, scenePlace(p, st), f.quiet ? { base: true } : null));
+        // p[10] = 'center': x/y are offsets from the stage centre (the TS_ADVsystem scenes, adv.js)
+        const place = scenePlace(p, st);
+        if (p[10] === 'center') place.center = true;
+        if (name) sceneShow(st, id, Object.assign({ name, dur: 0 }, place, f.quiet ? { base: true } : null));
         else {
           delete st.pics[id];
           // PictureSpine: an empty picture is where a script then puts a Spine character.
-          if (spineConfigOf()) (st.blank || (st.blank = {}))[id] = Object.assign({ dur: 0 }, scenePlace(p, st), f.quiet ? { base: true } : null);
+          if (spineConfigOf()) (st.blank || (st.blank = {}))[id] = Object.assign({ dur: 0 }, place, f.quiet ? { base: true } : null);
         }
         changed = picsMoved = true;
         break;
       }
       case 232: {   // Move Picture: […, duration (frames), wait]
         let moved = false;
+        // p[12] = 'center': the picture is placed from the stage centre (adv.js)
+        const place = scenePlace(p, st);
+        if (p[12] === 'center') place.center = true;
         for (const id of scenePicTargets(st, p[0])) {
-          if (st.blank && st.blank[id]) Object.assign(st.blank[id], scenePlace(p, st));
+          if (st.blank && st.blank[id]) Object.assign(st.blank[id], place);
           if (!st.pics[id]) continue;
           const pic = st.pics[id], from = pic.x;
-          Object.assign(pic, scenePlace(p, st), { dur: +p[10] || 0 });
+          Object.assign(pic, place, { dur: +p[10] || 0 });
           if (from >= SCENE_POPUP_X && from - pic.x >= SCENE_POPUP_SLIDE && pic.dur > 0) pic.popup = true;
           moved = true;
         }
@@ -1857,7 +1863,9 @@ function sceneNext(st, getCommon, plain) {
       case 246: st.bgs = null; break;
       case 249: case 250: {
         const a = sceneAudio(p[0]);
-        if (a) { sounds.push(Object.assign({ kind: cmd.code === 249 ? 'me' : 'se', at: anim.length }, a)); changed = true; }
+        // 250 with kind 'voice': the TS_ADVsystem @voice / [Name/voice] sound (audio/voice)
+        const kind = cmd.code === 249 ? 'me' : p[0] && p[0].kind === 'voice' ? 'voice' : 'se';
+        if (a) { sounds.push(Object.assign({ kind, at: anim.length }, a)); changed = true; }
         break;
       }
       case 251: sounds.push({ kind: 'se', stop: true, at: anim.length }); break;   // Stop SE
